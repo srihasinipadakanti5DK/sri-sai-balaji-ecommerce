@@ -1,0 +1,360 @@
+-- =============================================================================
+-- Sri Sai Balaji Kirana and General Stores (ShopEase) — Reference Seed Data
+-- Target: PostgreSQL (Idempotent reference data ONLY)
+-- Excluded intentionally: users, customers, products, categories, delivery_areas,
+--   orders, payments, refunds, invoices, POS sales, and stock movements.
+-- =============================================================================
+
+INSERT INTO schema_migrations (version, description) VALUES
+('8.5.001', 'Initial PostgreSQL schema + approved system reference seeds')
+ON CONFLICT (version) DO NOTHING;
+
+-- 1. RBAC Permissions
+INSERT INTO permissions (permission_key, module, description, is_sensitive) VALUES
+('dashboard.view', 'dashboard', 'View admin dashboard overview', 0),
+('products.view', 'products', 'View admin product catalog', 0),
+('products.create', 'products', 'Create new products', 0),
+('products.update', 'products', 'Edit product details and prices', 1),
+('products.deactivate', 'products', 'Activate or deactivate products', 1),
+('categories.manage', 'categories', 'Create and edit categories', 0),
+('variants.view', 'variants', 'View product variants', 0),
+('variants.manage', 'variants', 'Create, edit, and toggle variants', 1),
+('inventory.view', 'inventory', 'View stock levels, low stock, and movements', 0),
+('inventory.restock', 'inventory', 'Record supplier restocking', 0),
+('inventory.adjust', 'inventory', 'Perform manual stock adjustments', 1),
+('inventory.return', 'inventory', 'Record sellable stock returns', 1),
+('pos.view', 'pos', 'Access Physical Store POS', 0),
+('pos.create_sale', 'pos', 'Create physical counter POS sales', 0),
+('pos.view_history', 'pos', 'View POS sales history', 0),
+('orders.view', 'orders', 'List online orders', 0),
+('orders.view_details', 'orders', 'View full online order details', 0),
+('orders.update_status', 'orders', 'Update order fulfillment status', 0),
+('orders.add_notes', 'orders', 'Add store-confirmed timing/tracking notes', 0),
+('orders.cancel', 'orders', 'Cancel online orders and restore stock', 1),
+('payments.view', 'payments', 'View payment and refund history', 0),
+('payments.cod_collect', 'payments', 'Mark COD payments as collected/failed', 1),
+('payments.refund', 'payments', 'Initiate Razorpay refunds', 1),
+('invoices.view', 'invoices', 'View invoices and document history', 0),
+('invoices.download', 'invoices', 'Download and print invoice PDFs', 0),
+('invoices.manage_config', 'invoices', 'Configure invoice numbering and business details', 1),
+('receipts.view', 'receipts', 'View payment, COD, POS, and refund receipts', 0),
+('receipts.download', 'receipts', 'Download and print receipt PDFs', 0),
+('customers.view', 'customers', 'View customer list, profiles, and orders', 0),
+('customers.update', 'customers', 'Activate or deactivate customer accounts', 1),
+('customers.add_notes', 'customers', 'View and add internal customer notes', 0),
+('support.view', 'support', 'View customer support tickets', 0),
+('support.reply', 'support', 'Reply to customer support tickets', 0),
+('support.assign', 'support', 'Assign support tickets to staff', 0),
+('support.manage_status', 'support', 'Update support ticket lifecycle status', 0),
+('support.internal_notes', 'support', 'Create and read internal support notes', 0),
+('discounts.view', 'discounts', 'View discounts and redemptions', 0),
+('discounts.manage', 'discounts', 'Create, edit, and toggle discounts', 1),
+('loyalty.view', 'loyalty', 'View loyalty settings and customer balances', 0),
+('loyalty.manage', 'loyalty', 'Configure loyalty earning/redemption rules', 1),
+('reports.view', 'reports', 'View business sales and revenue reports', 0),
+('reports.export', 'reports', 'Export reports as CSV', 1),
+('notifications.view', 'notifications', 'View notification history, outbox, and templates', 0),
+('notifications.manage', 'notifications', 'Send announcements, edit templates, retry outbox', 1),
+('content.view', 'content', 'View homepage content, banners, pages, and FAQs', 0),
+('content.manage', 'content', 'Edit and publish homepage content, banners, pages, FAQs', 1),
+('delivery.view', 'delivery', 'View delivery areas and charges', 0),
+('delivery.manage', 'delivery', 'Create, edit, and toggle delivery areas', 1),
+('settings.view', 'settings', 'View store settings and audit log', 0),
+('settings.manage', 'settings', 'Modify store settings and business configuration', 1),
+('staff.view', 'staff', 'View staff users and their roles', 0),
+('staff.create', 'staff', 'Create new staff accounts', 1),
+('staff.update', 'staff', 'Update staff profile details', 1),
+('staff.deactivate', 'staff', 'Deactivate or reactivate staff accounts', 1),
+('staff.assign_roles', 'staff', 'Assign or change staff roles', 1),
+('roles.view', 'roles', 'View roles and permission matrix', 0),
+('roles.manage_permissions', 'roles', 'Modify role permissions', 1)
+ON CONFLICT (permission_key) DO NOTHING;
+
+-- 2. RBAC Roles
+INSERT INTO roles (role_key, role_name, description, is_system_role, is_active) VALUES
+('owner', 'Owner', 'Full business, settings, financial, and staff administration access.', 1, 1),
+('manager', 'Manager', 'Operational management across catalog, inventory, orders, POS, support, and reports.', 1, 1),
+('inventory_staff', 'Inventory Staff', 'View products/variants and manage restocks, adjustments, and returns.', 1, 1),
+('order_staff', 'Order Staff', 'View online orders, update order status, and add delivery/pickup notes.', 1, 1),
+('pos_cashier', 'POS Cashier', 'Create physical-store POS bills and view catalog items for billing.', 1, 1),
+('support_staff', 'Support Staff', 'Handle customer support tickets and view customer support context.', 1, 1)
+ON CONFLICT (role_key) DO NOTHING;
+
+-- 3. RBAC Role-Permission Mappings
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM (VALUES
+  ('owner', 'dashboard.view'),
+  ('owner', 'products.view'),
+  ('owner', 'products.create'),
+  ('owner', 'products.update'),
+  ('owner', 'products.deactivate'),
+  ('owner', 'categories.manage'),
+  ('owner', 'variants.view'),
+  ('owner', 'variants.manage'),
+  ('owner', 'inventory.view'),
+  ('owner', 'inventory.restock'),
+  ('owner', 'inventory.adjust'),
+  ('owner', 'inventory.return'),
+  ('owner', 'pos.view'),
+  ('owner', 'pos.create_sale'),
+  ('owner', 'pos.view_history'),
+  ('owner', 'orders.view'),
+  ('owner', 'orders.view_details'),
+  ('owner', 'orders.update_status'),
+  ('owner', 'orders.add_notes'),
+  ('owner', 'orders.cancel'),
+  ('owner', 'payments.view'),
+  ('owner', 'payments.cod_collect'),
+  ('owner', 'payments.refund'),
+  ('owner', 'invoices.view'),
+  ('owner', 'invoices.download'),
+  ('owner', 'invoices.manage_config'),
+  ('owner', 'receipts.view'),
+  ('owner', 'receipts.download'),
+  ('owner', 'customers.view'),
+  ('owner', 'customers.update'),
+  ('owner', 'customers.add_notes'),
+  ('owner', 'support.view'),
+  ('owner', 'support.reply'),
+  ('owner', 'support.assign'),
+  ('owner', 'support.manage_status'),
+  ('owner', 'support.internal_notes'),
+  ('owner', 'discounts.view'),
+  ('owner', 'discounts.manage'),
+  ('owner', 'loyalty.view'),
+  ('owner', 'loyalty.manage'),
+  ('owner', 'reports.view'),
+  ('owner', 'reports.export'),
+  ('owner', 'notifications.view'),
+  ('owner', 'notifications.manage'),
+  ('owner', 'content.view'),
+  ('owner', 'content.manage'),
+  ('owner', 'delivery.view'),
+  ('owner', 'delivery.manage'),
+  ('owner', 'settings.view'),
+  ('owner', 'settings.manage'),
+  ('owner', 'staff.view'),
+  ('owner', 'staff.create'),
+  ('owner', 'staff.update'),
+  ('owner', 'staff.deactivate'),
+  ('owner', 'staff.assign_roles'),
+  ('owner', 'roles.view'),
+  ('owner', 'roles.manage_permissions'),
+  ('manager', 'dashboard.view'),
+  ('manager', 'products.view'),
+  ('manager', 'products.create'),
+  ('manager', 'products.update'),
+  ('manager', 'products.deactivate'),
+  ('manager', 'categories.manage'),
+  ('manager', 'variants.view'),
+  ('manager', 'variants.manage'),
+  ('manager', 'inventory.view'),
+  ('manager', 'inventory.restock'),
+  ('manager', 'inventory.adjust'),
+  ('manager', 'inventory.return'),
+  ('manager', 'pos.view'),
+  ('manager', 'pos.create_sale'),
+  ('manager', 'pos.view_history'),
+  ('manager', 'orders.view'),
+  ('manager', 'orders.view_details'),
+  ('manager', 'orders.update_status'),
+  ('manager', 'orders.add_notes'),
+  ('manager', 'orders.cancel'),
+  ('manager', 'payments.view'),
+  ('manager', 'payments.cod_collect'),
+  ('manager', 'invoices.view'),
+  ('manager', 'invoices.download'),
+  ('manager', 'invoices.manage_config'),
+  ('manager', 'receipts.view'),
+  ('manager', 'receipts.download'),
+  ('manager', 'customers.view'),
+  ('manager', 'customers.update'),
+  ('manager', 'customers.add_notes'),
+  ('manager', 'support.view'),
+  ('manager', 'support.reply'),
+  ('manager', 'support.assign'),
+  ('manager', 'support.manage_status'),
+  ('manager', 'support.internal_notes'),
+  ('manager', 'discounts.view'),
+  ('manager', 'discounts.manage'),
+  ('manager', 'loyalty.view'),
+  ('manager', 'loyalty.manage'),
+  ('manager', 'reports.view'),
+  ('manager', 'reports.export'),
+  ('manager', 'notifications.view'),
+  ('manager', 'notifications.manage'),
+  ('manager', 'content.view'),
+  ('manager', 'content.manage'),
+  ('manager', 'delivery.view'),
+  ('manager', 'delivery.manage'),
+  ('manager', 'settings.view'),
+  ('inventory_staff', 'dashboard.view'),
+  ('inventory_staff', 'products.view'),
+  ('inventory_staff', 'variants.view'),
+  ('inventory_staff', 'inventory.view'),
+  ('inventory_staff', 'inventory.restock'),
+  ('inventory_staff', 'inventory.adjust'),
+  ('inventory_staff', 'inventory.return'),
+  ('order_staff', 'dashboard.view'),
+  ('order_staff', 'orders.view'),
+  ('order_staff', 'orders.view_details'),
+  ('order_staff', 'orders.update_status'),
+  ('order_staff', 'orders.add_notes'),
+  ('order_staff', 'delivery.view'),
+  ('pos_cashier', 'dashboard.view'),
+  ('pos_cashier', 'products.view'),
+  ('pos_cashier', 'variants.view'),
+  ('pos_cashier', 'pos.view'),
+  ('pos_cashier', 'pos.create_sale'),
+  ('pos_cashier', 'pos.view_history'),
+  ('pos_cashier', 'receipts.view'),
+  ('pos_cashier', 'receipts.download'),
+  ('pos_cashier', 'discounts.view'),
+  ('support_staff', 'dashboard.view'),
+  ('support_staff', 'orders.view'),
+  ('support_staff', 'orders.view_details'),
+  ('support_staff', 'customers.view'),
+  ('support_staff', 'support.view'),
+  ('support_staff', 'support.reply'),
+  ('support_staff', 'support.assign'),
+  ('support_staff', 'support.manage_status'),
+  ('support_staff', 'support.internal_notes')
+) AS mapping(role_key, permission_key)
+JOIN roles r ON r.role_key = mapping.role_key
+JOIN permissions p ON p.permission_key = mapping.permission_key
+ON CONFLICT (role_id, permission_id) DO NOTHING;
+
+-- 4. Loyalty Settings (singleton id=1, disabled by default until admin configures)
+INSERT INTO loyalty_settings (
+    id, earning_enabled, redemption_enabled, points_per_amount, spend_unit_amount,
+    min_eligible_purchase, earning_channel, earn_on_cancelled, earn_on_refunded,
+    min_points_to_redeem, point_value_rupees, max_redeem_percent, max_redeem_amount,
+    allow_combine_with_discount, points_expiry_days
+) VALUES (
+    1, 0, 0, 0.0, 100.0, 0.0, 'both', 0, 0, 0, 0.0, 50.0, NULL, 0, NULL
+) ON CONFLICT (id) DO NOTHING;
+
+-- 5. Notification Templates
+INSERT INTO notification_templates (template_key, channel, category, subject, body, is_active) VALUES
+('order_placed', 'in_app', 'transactional', 'Order {{order_number}} Placed', 'Thank you for ordering from Sri Sai Balaji! Your order {{order_number}} has been received. Our store will confirm the next steps shortly.', 1),
+('order_confirmed', 'in_app', 'transactional', 'Order {{order_number}} Confirmed', 'Your order {{order_number}} has been confirmed by Sri Sai Balaji. {{note}}', 1),
+('order_processing', 'in_app', 'transactional', 'Order {{order_number}} Processing', 'Your order {{order_number}} is being prepared at Sri Sai Balaji Kirana and General Stores. {{note}}', 1),
+('order_packed', 'in_app', 'transactional', 'Order {{order_number}} Packed', 'Your order {{order_number}} has been packed and is awaiting dispatch. {{note}}', 1),
+('order_shipped', 'in_app', 'transactional', 'Order {{order_number}} Dispatched', 'Your order {{order_number}} has been dispatched from Sri Sai Balaji. {{note}}', 1),
+('out_for_delivery', 'in_app', 'transactional', 'Order {{order_number}} Out for Delivery', 'Your order {{order_number}} is out for delivery. Please contact the store if you need assistance. {{note}}', 1),
+('order_delivered', 'in_app', 'transactional', 'Order {{order_number}} Delivered', 'Your order {{order_number}} has been delivered. Thank you for shopping with Sri Sai Balaji!', 1),
+('ready_for_pickup', 'in_app', 'transactional', 'Order {{order_number}} Ready for Pickup', 'Your order {{order_number}} is ready for pickup at Sri Sai Balaji Kirana and General Stores, Medak. {{note}}', 1),
+('order_picked_up', 'in_app', 'transactional', 'Order {{order_number}} Picked Up', 'Your order {{order_number}} has been picked up. Thank you for shopping with Sri Sai Balaji!', 1),
+('order_cancelled', 'in_app', 'transactional', 'Order {{order_number}} Cancelled', 'Your order {{order_number}} has been cancelled. {{note}}', 1),
+('delivery_timing_updated', 'in_app', 'transactional', 'Update for Order {{order_number}}', 'Store update for order {{order_number}}: {{note}}', 1),
+('payment_success', 'in_app', 'transactional', 'Payment Verified for {{order_number}}', 'Your online payment of Rs. {{amount}} for order {{order_number}} has been verified successfully. Thank you for shopping with Sri Sai Balaji.', 1),
+('payment_failed', 'in_app', 'transactional', 'Payment Failed for {{order_number}}', 'Payment for order {{order_number}} could not be completed ({{reason}}). You can retry payment from My Orders.', 1),
+('cod_collected', 'in_app', 'transactional', 'COD Payment Received for {{order_number}}', 'Cash on Delivery payment of Rs. {{amount}} has been received for order {{order_number}}. Thank you!', 1),
+('refund_processing', 'in_app', 'transactional', 'Refund Processing for {{order_number}}', 'A refund of Rs. {{amount}} for order {{order_number}} has been initiated and is currently processing.', 1),
+('refund_succeeded', 'in_app', 'transactional', 'Refund Completed for {{order_number}}', 'Your refund of Rs. {{amount}} for order {{order_number}} has been successfully processed. Please check your original payment method for the credit.', 1),
+('refund_failed', 'in_app', 'transactional', 'Refund Failed for {{order_number}}', 'Your refund of Rs. {{amount}} for order {{order_number}} could not be processed. Please contact Sri Sai Balaji store for assistance.', 1),
+('discount_offer', 'in_app', 'promotional', 'Special Offer: {{offer_name}}', '{{offer_summary}}', 1),
+('loyalty_earned', 'in_app', 'transactional', 'Earned {{points}} Loyalty Points', 'You earned {{points}} Sri Sai Balaji loyalty points ({{reason}}). Current balance: {{balance}} points.', 1),
+('loyalty_redeemed', 'in_app', 'transactional', 'Redeemed {{points}} Loyalty Points', 'You redeemed {{points}} loyalty points worth Rs. {{rupee_value}}. Current balance: {{balance}} points.', 1),
+('loyalty_reversed', 'in_app', 'transactional', 'Loyalty Points Updated', 'Your loyalty points were updated by {{points_delta}} points ({{reason}}). Current balance: {{balance}} points.', 1),
+('announcement', 'in_app', 'promotional', '{{title}}', '{{message}}', 1)
+ON CONFLICT (template_key, channel) DO NOTHING;
+
+-- 6. Configurable Store Settings (non-secret defaults)
+INSERT INTO store_settings (setting_key, setting_value, setting_type, is_public) VALUES
+('business_name', 'Sri Sai Balaji Kirana and General Stores', 'string', 1),
+('brand_name', 'Sri Sai Balaji', 'string', 1),
+('logo_url', '', 'string', 1),
+('store_description', 'Fresh groceries, grains, cooking essentials, and household items in Medak, Telangana.', 'string', 1),
+('address', 'Medak, Telangana', 'string', 1),
+('city', 'Medak', 'string', 1),
+('state', 'Telangana', 'string', 1),
+('postal_code', '502110', 'string', 1),
+('country', 'India', 'string', 1),
+('contact_phone', '', 'string', 1),
+('support_email', '', 'string', 1),
+('website_url', '', 'string', 1),
+('timezone', 'Asia/Kolkata', 'string', 1),
+('hours_configured', 'false', 'boolean', 1),
+('operating_hours', '{"monday":{"is_open":false,"open":"","close":"","note":""},"tuesday":{"is_open":false,"open":"","close":"","note":""},"wednesday":{"is_open":false,"open":"","close":"","note":""},"thursday":{"is_open":false,"open":"","close":"","note":""},"friday":{"is_open":false,"open":"","close":"","note":""},"saturday":{"is_open":false,"open":"","close":"","note":""},"sunday":{"is_open":false,"open":"","close":"","note":""}}', 'json', 1),
+('allow_new_orders', 'true', 'boolean', 1),
+('home_delivery_enabled', 'true', 'boolean', 1),
+('store_pickup_enabled', 'true', 'boolean', 1),
+('min_order_amount', '0', 'number', 1),
+('max_order_amount', '0', 'number', 1),
+('delivery_info_notice', 'Serving Medak town and configured nearby villages.', 'string', 1),
+('delivery_timing_notice', 'Delivery timing will be confirmed by the store after receiving your order.', 'string', 1),
+('pickup_address', 'Sri Sai Balaji Kirana and General Stores, Store Pickup Counter, Medak, Telangana - 502110', 'string', 1),
+('pickup_instructions', 'Bring your order number when collecting your order from the store counter.', 'string', 1),
+('cod_enabled', 'true', 'boolean', 1),
+('razorpay_enabled', 'true', 'boolean', 1),
+('pos_cash_enabled', 'true', 'boolean', 0),
+('pos_upi_enabled', 'true', 'boolean', 0),
+('pos_card_enabled', 'true', 'boolean', 0),
+('order_confirmation_notice', 'Thank you for ordering from Sri Sai Balaji! Our store will confirm the next steps shortly.', 'string', 1),
+('store_processing_notice', '', 'string', 1),
+('support_contact_instructions', 'Use the Support Desk in your account for any order assistance.', 'string', 1),
+('invoice_business_name', 'Sri Sai Balaji Kirana and General Stores', 'string', 0),
+('invoice_legal_name', '', 'string', 0),
+('invoice_address', 'Medak, Telangana - 502110, India', 'string', 0),
+('invoice_state', 'Telangana', 'string', 0),
+('invoice_state_code', '36', 'string', 0),
+('invoice_contact', '', 'string', 0),
+('invoice_gstin', '', 'string', 0),
+('invoice_tax_enabled', 'false', 'boolean', 0),
+('invoice_prefix', 'INV-SHP-', 'string', 0),
+('invoice_fy_format', 'YYYY-YY', 'string', 0),
+('invoice_footer', 'Thank you for shopping with Sri Sai Balaji Kirana and General Stores.', 'string', 0),
+('invoice_terms', '', 'string', 0),
+('delivery_policy', '', 'string', 1),
+('pickup_policy', '', 'string', 1),
+('cancellation_policy', '', 'string', 1),
+('return_policy', '', 'string', 1),
+('refund_policy', '', 'string', 1),
+('privacy_policy_url', '', 'string', 1),
+('terms_url', '', 'string', 1)
+ON CONFLICT (setting_key) DO NOTHING;
+
+-- 7. Homepage Content Sections
+INSERT INTO homepage_content (
+    section_key, heading, subheading, description, image_url, mobile_image_url,
+    primary_btn_text, primary_btn_url, secondary_btn_text, secondary_btn_url,
+    selected_ids_json, is_enabled, display_order
+) VALUES
+('hero', 'Sri Sai Balaji Kirana & General Stores', 'Medak, Telangana – 502110', 'Fresh groceries, grains, cooking essentials, and household items in Medak, Telangana – 502110. Shop online with live store stock.', '', '', 'Browse Catalog', '#catalog', 'Customer Support', '/support', '[]', 1, 1),
+('featured_categories', 'Shop by Category', '', 'Explore grocery and general-store categories available at Sri Sai Balaji.', '', '', '', '', '', '', '[]', 1, 2),
+('featured_products', 'Featured Products', '', 'Selected items currently available in our store.', '', '', '', '', '', '', '[]', 1, 3),
+('store_intro', 'About Sri Sai Balaji', '', 'Sri Sai Balaji Kirana and General Stores serves Medak and configured nearby areas with groceries and daily essentials using shared online and counter inventory.', '', '', 'Learn More', '/about', '', '', '[]', 1, 4),
+('delivery_pickup_info', 'Delivery & Store Pickup', '', 'Home delivery is available in configured serviceable areas, and store pickup is available at our Medak counter. Delivery timing will be confirmed by the store after receiving your order.', '', '', 'Delivery Policy', '/delivery-policy', '', '', '[]', 1, 5),
+('why_shop_with_us', 'Store Highlights', '', 'Shared live inventory between our physical counter and online store, transparent pricing, and dedicated store support.', '', '', 'View FAQs', '/faq', '', '', '[]', 1, 6),
+('support_contact', 'Need Help with an Order?', '', 'Contact Sri Sai Balaji Customer Support for assistance with orders, delivery, store pickup, payments, or refunds.', '', '', 'Contact Us', '/contact', 'Open Support Desk', '/support', '[]', 1, 7)
+ON CONFLICT (section_key) DO NOTHING;
+
+-- 8. Public CMS Content Pages
+INSERT INTO content_pages (slug, title, content, is_published) VALUES
+('about', 'About Sri Sai Balaji Kirana and General Stores', 'Sri Sai Balaji Kirana and General Stores (public brand: Sri Sai Balaji) is located in Medak, Telangana – 502110.
+
+We offer groceries, grains, cooking essentials, snacks, and everyday household products with shared online and physical-store inventory.', 1),
+('contact', 'Contact Sri Sai Balaji', 'Reach out to Sri Sai Balaji Kirana and General Stores, Medak, Telangana – 502110 using the configured store contact details below or through our online Support Desk.', 1),
+('delivery-policy', 'Delivery & Store Pickup Policy', '1. Home delivery is available only in configured serviceable areas and PIN codes.
+2. Applicable delivery charges are calculated on the backend based on the selected serviceable delivery area.
+3. Delivery timing will be confirmed by the store after receiving your order.
+4. Store pickup at Sri Sai Balaji Kirana and General Stores, Medak is available when enabled in store settings.', 1),
+('return-policy', 'Return & Refund Policy', 'Please contact store support for assistance with returns, cancellations, and refund-related questions.', 1),
+('cancellation-policy', 'Order Cancellation Policy', 'Eligible orders can be cancelled online before they are packed or dispatched. Please contact store support for assistance with cancellations or refund-related questions.', 1),
+('privacy-policy', 'Privacy Policy', 'Sri Sai Balaji Kirana and General Stores collects only the account, address, and order details necessary to fulfill your orders and support requests.', 1),
+('terms', 'Terms and Conditions', 'Orders placed on Sri Sai Balaji are subject to product availability, serviceable delivery areas, and store confirmation.', 1)
+ON CONFLICT (slug) DO NOTHING;
+
+-- 9. Baseline Store FAQs
+INSERT INTO faqs (question, answer, is_active, display_order)
+SELECT v.question, v.answer, v.is_active, v.display_order
+FROM (VALUES
+  ('How do I place an order?', 'Browse products, select your preferred package size, add items to your cart, and complete checkout using Home Delivery or Store Pickup.', 1, 1),
+  ('How are delivery charges calculated?', 'Delivery charges depend on the configured serviceable delivery area for your address and are calculated on the backend at checkout.', 1, 2),
+  ('When will my order be delivered?', 'Delivery timing will be confirmed by the store after receiving your order.', 1, 3),
+  ('What payment methods are supported?', 'Enabled payment methods (Cash on Delivery and/or Razorpay online payment) are shown at checkout.', 1, 4),
+  ('How can I track my order or contact support?', 'Visit My Orders to view live order tracking, or open the Support Desk from your account to send a message to our store team.', 1, 5)
+) AS v(question, answer, is_active, display_order)
+WHERE NOT EXISTS (SELECT 1 FROM faqs f WHERE f.question = v.question);
