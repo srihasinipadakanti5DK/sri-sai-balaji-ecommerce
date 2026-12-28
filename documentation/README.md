@@ -1,11 +1,14 @@
-# Project Documentation Directory
+# Project Documentation Index
 
-This directory is reserved for final Phase 12 project presentation assets:
+Official documentation suite for **Sri Sai Balaji Kirana and General Stores — ShopEase**:
 
-- `diagrams/` — Architecture, ER, and workflow diagrams (Step 12.3/12.4)
-- `screenshots/` — Public website, admin, POS, and multilingual UI screenshots (Step 12.3)
-- `pdf/` — Final compiled academic submission PDFs (Step 12.4):
-  - `01_Complete_Project_Documentation.pdf`
-  - `02_Technical_Architecture_and_Design.pdf`
-  - `03_Testing_and_Deployment_Report.pdf`
-  - `04_User_Manual.pdf`
+## Official PDF Reports (`pdf/`)
+1. [01_Complete_Project_Documentation.pdf](./pdf/01_Complete_Project_Documentation.pdf) — Full academic project report, requirements, modules, and outcomes.
+2. [02_Technical_Architecture_and_Design.pdf](./pdf/02_Technical_Architecture_and_Design.pdf) — System architecture, modular ER diagrams, algorithms, RBAC, and REST API specification.
+3. [03_Testing_and_Deployment_Report.pdf](./pdf/03_Testing_and_Deployment_Report.pdf) — Phase-wise verification evidence, live API/browser/PDF results, Git security audit, and known limitations.
+4. [04_User_Manual.pdf](./pdf/04_User_Manual.pdf) — Customer, Admin, POS staff, and local developer guide.
+
+## Supporting Directories
+- `source/` — Editable Python documentation sources and PDF theme/diagram generators.
+- `diagrams/` — Architecture, modular ER, and workflow diagrams (`01`–`10`).
+- `screenshots/` — Reserved for Step 12.4 public website screenshots.

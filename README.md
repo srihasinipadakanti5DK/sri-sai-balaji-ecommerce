@@ -288,6 +288,16 @@ Verification evidence is documented in [backend/docs/phase11_final_academic_demo
 
 ---
 
+## Official Project Documentation (PDF Reports)
+
+- [01 — Complete Project Documentation](documentation/pdf/01_Complete_Project_Documentation.pdf)
+- [02 — Technical Architecture and Design](documentation/pdf/02_Technical_Architecture_and_Design.pdf)
+- [03 — Testing and Deployment Report](documentation/pdf/03_Testing_and_Deployment_Report.pdf)
+- [04 — User Manual](documentation/pdf/04_User_Manual.pdf)
+- [Documentation Index](documentation/README.md)
+
+---
+
 ## Screenshots and Demonstration Video
 
 *Screenshots and a walkthrough demonstration video are scheduled for **Step 12.3** and will be linked here once prepared.*
