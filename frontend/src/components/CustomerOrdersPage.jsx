@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest, downloadAuthenticatedPdf } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 import "../styles/storefront.css";
 import { startRazorpayPaymentForOrder } from "../utils/razorpay";
 import PrintableDocumentModal from "./PrintableDocumentModal";
@@ -24,10 +26,6 @@ const STORE_PICKUP_STEPS = [
   { key: "packed", label: "Ready for Pickup" },
   { key: "delivered", label: "Picked Up / Completed" },
 ];
-
-function formatCurrency(amount) {
-  return `₹${Number(amount || 0).toFixed(2)}`;
-}
 
 function parseAddressSnapshot(raw) {
   if (!raw) return null;
@@ -90,6 +88,7 @@ function getPaymentBadgeClass(paymentStatus) {
 
 export default function CustomerOrdersPage({ navigate }) {
   const { user, loading: authLoading, logout } = useAuth();
+  const { t, formatCurrency } = useLanguage();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -255,14 +254,15 @@ export default function CustomerOrdersPage({ navigate }) {
         <div className="store-brand">
           <div className="brand-badge" aria-hidden="true">SB</div>
           <div>
-            <strong>Sri Sai Balaji Kirana &amp; General Stores</strong>
-            <span className="store-sub">Medak, Telangana – 502110 · My Orders</span>
+            <strong>{t("common:storeName")}</strong>
+            <span className="store-sub">{t("common:storeLocation")} · {t("orders_account:myOrdersTitle")}</span>
           </div>
         </div>
 
         <div className="store-actions">
+          <LanguageSwitcher />
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>
-            ← Storefront
+            ← {t("orders_account:storefront")}
           </button>
           {user && (
             <>
@@ -273,11 +273,11 @@ export default function CustomerOrdersPage({ navigate }) {
                   className="btn btn-primary btn-sm"
                   onClick={() => navigate("/admin/orders")}
                 >
-                  Admin Orders
+                  {t("common:adminPanel")}
                 </button>
               )}
               <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>
-                Logout
+                {t("common:logout")}
               </button>
             </>
           )}
@@ -286,32 +286,32 @@ export default function CustomerOrdersPage({ navigate }) {
 
       <main className="store-main">
         {authLoading ? (
-          <div className="state-box">Checking your session...</div>
+          <div className="state-box">{t("common:loading")}</div>
         ) : !user ? (
           <div className="panel" style={{ maxWidth: 520, margin: "24px auto", textAlign: "center" }}>
-            <h2>Sign In to View Your Orders</h2>
+            <h2>{t("orders_account:myOrdersTitle")}</h2>
             <p className="muted-text" style={{ marginBottom: 14 }}>
-              Order history and tracking details are private to your account.
+              {t("orders_account:signInAccount")}
             </p>
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => navigate("/login", { redirectTo: "/orders" })}
             >
-              Sign In / Register
+              {t("common:signInRegister")}
             </button>
           </div>
         ) : (
           <>
             <div className="store-section-head">
-              <h1>My Orders</h1>
+              <h1>{t("orders_account:myOrdersTitle")}</h1>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={loadOrders}
                 disabled={loading}
               >
-                {loading ? "Refreshing..." : "Refresh"}
+                {loading ? t("orders_account:refreshing") : t("orders_account:refresh")}
               </button>
             </div>
 
@@ -331,40 +331,40 @@ export default function CustomerOrdersPage({ navigate }) {
               </div>
             )}
 
-            <div className="tab-bar" role="tablist" aria-label="Filter orders">
+            <div className="tab-bar" role="tablist" aria-label={t("orders_account:myOrdersTitle")}>
               {[
-                { id: "all", label: "All Orders" },
-                { id: "active", label: "Active" },
-                { id: "completed", label: "Completed" },
-                { id: "cancelled", label: "Cancelled" },
-              ].map((t) => (
+                { id: "all", label: t("orders_account:allOrdersTab") },
+                { id: "active", label: t("orders_account:activeTab") },
+                { id: "completed", label: t("orders_account:completedTab") },
+                { id: "cancelled", label: t("orders_account:cancelledTab") },
+              ].map((tabItem) => (
                 <button
-                  key={t.id}
+                  key={tabItem.id}
                   type="button"
                   role="tab"
-                  aria-selected={filterTab === t.id}
-                  className={`tab-btn ${filterTab === t.id ? "is-active" : ""}`}
+                  aria-selected={filterTab === tabItem.id}
+                  className={`tab-btn ${filterTab === tabItem.id ? "is-active" : ""}`}
                   onClick={() => {
-                    setFilterTab(t.id);
+                    setFilterTab(tabItem.id);
                     setPage(1);
                   }}
                 >
-                  {t.label}
+                  {tabItem.label}
                 </button>
               ))}
             </div>
 
             {loading ? (
-              <div className="state-box">Loading your order history...</div>
+              <div className="state-box">{t("common:loading")}</div>
             ) : pagedOrders.length === 0 ? (
               <div className="state-box">
-                No orders found in this view.{" "}
+                {t("orders_account:noOrdersInView")}{" "}
                 <button
                   type="button"
                   className="btn-link"
                   onClick={() => navigate("/")}
                 >
-                  Browse groceries
+                  {t("orders_account:browseGroceries")}
                 </button>
               </div>
             ) : (
@@ -400,7 +400,7 @@ export default function CustomerOrdersPage({ navigate }) {
                           className="btn btn-primary btn-sm"
                           onClick={() => openOrderDetails(ord.id)}
                         >
-                          View Details
+                          {t("orders_account:viewDetails")}
                         </button>
                       </div>
                     </article>
@@ -456,7 +456,7 @@ export default function CustomerOrdersPage({ navigate }) {
                       className="btn btn-secondary btn-sm"
                       onClick={() => setSelectedOrder(null)}
                     >
-                      Close Details
+                      {t("orders_account:closeDetails")}
                     </button>
                   </div>
 
@@ -612,7 +612,7 @@ export default function CustomerOrdersPage({ navigate }) {
 
                   {/* Tracking History */}
                   <div className="sub-list" style={{ marginTop: 14 }}>
-                    <strong>Tracking &amp; Store Updates:</strong>
+                    <strong>{t("orders_account:trackingUpdates")}</strong>
                     {(selectedOrder.tracking || []).length === 0 ? (
                       <div className="muted-text">No tracking updates recorded yet.</div>
                     ) : (
@@ -659,7 +659,7 @@ export default function CustomerOrdersPage({ navigate }) {
                         }
                       }}
                     >
-                      View / Print Invoice
+                      {t("orders_account:viewPrintInvoice")}
                     </button>
                     <button
                       type="button"
@@ -671,7 +671,7 @@ export default function CustomerOrdersPage({ navigate }) {
                         ).catch((err) => setError(err.message || "Could not download invoice PDF."))
                       }
                     >
-                      Download Invoice PDF
+                      {t("orders_account:downloadInvoice")}
                     </button>
                     {(selectedOrder.payment_status === "paid" || selectedOrder.payment_status === "refunded") && (
                       <button
@@ -692,7 +692,7 @@ export default function CustomerOrdersPage({ navigate }) {
                           }
                         }}
                       >
-                        Download Payment / Refund Receipt
+                        {t("orders_account:downloadPaymentReceipt")}
                       </button>
                     )}
                   </div>
@@ -704,7 +704,7 @@ export default function CustomerOrdersPage({ navigate }) {
                           className="btn btn-secondary btn-sm"
                           onClick={() => setConfirmCancel(true)}
                         >
-                          Cancel Order
+                          {t("orders_account:cancelOrder")}
                         </button>
                       ) : (
                         <form onSubmit={handleCancelOrder} className="confirm-box">
@@ -728,7 +728,7 @@ export default function CustomerOrdersPage({ navigate }) {
                               className="btn btn-primary btn-sm"
                               disabled={cancelling}
                             >
-                              {cancelling ? "Cancelling..." : "Confirm Cancel Order"}
+                              {cancelling ? t("orders_account:cancelling") : t("orders_account:confirmCancelBtn")}
                             </button>
                             <button
                               type="button"
@@ -736,7 +736,7 @@ export default function CustomerOrdersPage({ navigate }) {
                               onClick={() => setConfirmCancel(false)}
                               disabled={cancelling}
                             >
-                              Keep Order
+                              {t("orders_account:keepOrder")}
                             </button>
                           </div>
                         </form>
@@ -753,7 +753,7 @@ export default function CustomerOrdersPage({ navigate }) {
       <PrintableDocumentModal doc={invoiceDoc} onClose={() => setInvoiceDoc(null)} />
 
       <footer className="store-footer">
-        <strong>Sri Sai Balaji Kirana and General Stores</strong> · Medak, Telangana – 502110
+        <strong>{t("common:storeName")}</strong> · {t("common:storeLocation")}
       </footer>
     </div>
   );

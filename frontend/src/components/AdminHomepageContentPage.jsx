@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function AdminHomepageContentPage() {
+  const { t, lv } = useLanguage();
   const [tab, setTab] = useState("sections");
   const [sections, setSections] = useState([]);
   const [banners, setBanners] = useState([]);
@@ -16,7 +18,7 @@ export default function AdminHomepageContentPage() {
   });
   const [editingPage, setEditingPage] = useState(null);
   const [faqForm, setFaqForm] = useState({
-    id: null, question: "", answer: "", is_active: true, display_order: 0,
+    id: null, question: "", question_te: "", answer: "", answer_te: "", is_active: true, display_order: 0,
   });
   const [confirmDelete, setConfirmDelete] = useState(null);
 
@@ -65,13 +67,18 @@ export default function AdminHomepageContentPage() {
       const payload = sections.map((s) => ({
         section_key: s.section_key,
         heading: s.heading || "",
+        heading_te: s.heading_te || "",
         subheading: s.subheading || "",
+        subheading_te: s.subheading_te || "",
         description: s.description || "",
+        description_te: s.description_te || "",
         image_url: s.image_url || "",
         mobile_image_url: s.mobile_image_url || "",
         primary_btn_text: s.primary_btn_text || "",
+        primary_btn_text_te: s.primary_btn_text_te || "",
         primary_btn_url: s.primary_btn_url || "",
         secondary_btn_text: s.secondary_btn_text || "",
+        secondary_btn_text_te: s.secondary_btn_text_te || "",
         secondary_btn_url: s.secondary_btn_url || "",
         selected_ids: s.selected_ids || [],
         is_enabled: Boolean(s.is_enabled),
@@ -141,7 +148,9 @@ export default function AdminHomepageContentPage() {
         method: "PUT",
         body: {
           title: editingPage.title.trim(),
+          title_te: (editingPage.title_te || "").trim() || null,
           content: editingPage.content,
+          content_te: (editingPage.content_te || "").trim() || null,
           is_published: Boolean(editingPage.is_published),
         },
       });
@@ -160,7 +169,9 @@ export default function AdminHomepageContentPage() {
     try {
       const body = {
         question: faqForm.question.trim(),
+        question_te: (faqForm.question_te || "").trim() || null,
         answer: faqForm.answer.trim(),
+        answer_te: (faqForm.answer_te || "").trim() || null,
         is_active: Boolean(faqForm.is_active),
         display_order: Number(faqForm.display_order || 0),
       };
@@ -171,7 +182,7 @@ export default function AdminHomepageContentPage() {
         await apiRequest("/api/admin/content/faqs", { method: "POST", body });
         setSuccess("FAQ created.");
       }
-      setFaqForm({ id: null, question: "", answer: "", is_active: true, display_order: 0 });
+      setFaqForm({ id: null, question: "", question_te: "", answer: "", answer_te: "", is_active: true, display_order: 0 });
       await loadAll();
     } catch (err) {
       setError(err.message || "Could not save FAQ.");
@@ -227,17 +238,24 @@ export default function AdminHomepageContentPage() {
                 </div>
               </div>
               <input type="text" placeholder="Heading" value={s.heading} onChange={(e) => updateSection(idx, "heading", e.target.value)} />
+              <input type="text" placeholder={t("admin:teluguHeadingLabel")} value={s.heading_te || ""} onChange={(e) => updateSection(idx, "heading_te", e.target.value)} />
               {s.section_key === "hero" && (
-                <input type="text" placeholder="Subheading" value={s.subheading} onChange={(e) => updateSection(idx, "subheading", e.target.value)} />
+                <>
+                  <input type="text" placeholder="Subheading" value={s.subheading} onChange={(e) => updateSection(idx, "subheading", e.target.value)} />
+                  <input type="text" placeholder={t("admin:teluguSubheadingLabel")} value={s.subheading_te || ""} onChange={(e) => updateSection(idx, "subheading_te", e.target.value)} />
+                </>
               )}
               <textarea rows={2} placeholder="Description" value={s.description} onChange={(e) => updateSection(idx, "description", e.target.value)} />
+              <textarea rows={2} placeholder={t("admin:teluguDescLabel")} value={s.description_te || ""} onChange={(e) => updateSection(idx, "description_te", e.target.value)} />
               {s.section_key === "hero" && (
                 <input type="text" placeholder="Hero Image URL (optional)" value={s.image_url} onChange={(e) => updateSection(idx, "image_url", e.target.value)} />
               )}
               <div style={{ display: "grid", gap: "0.5rem", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
                 <input type="text" placeholder="Primary Button Text" value={s.primary_btn_text} onChange={(e) => updateSection(idx, "primary_btn_text", e.target.value)} />
+                <input type="text" placeholder={t("admin:teluguPrimaryBtnLabel")} value={s.primary_btn_text_te || ""} onChange={(e) => updateSection(idx, "primary_btn_text_te", e.target.value)} />
                 <input type="text" placeholder="Primary Button URL" value={s.primary_btn_url} onChange={(e) => updateSection(idx, "primary_btn_url", e.target.value)} />
                 <input type="text" placeholder="Secondary Button Text" value={s.secondary_btn_text} onChange={(e) => updateSection(idx, "secondary_btn_text", e.target.value)} />
+                <input type="text" placeholder={t("admin:teluguSecondaryBtnLabel")} value={s.secondary_btn_text_te || ""} onChange={(e) => updateSection(idx, "secondary_btn_text_te", e.target.value)} />
                 <input type="text" placeholder="Secondary Button URL" value={s.secondary_btn_url} onChange={(e) => updateSection(idx, "secondary_btn_url", e.target.value)} />
               </div>
               {s.section_key === "featured_categories" && catalogCategories.length > 0 && (
@@ -354,7 +372,9 @@ export default function AdminHomepageContentPage() {
             <form onSubmit={handleSavePage} style={{ display: "grid", gap: "0.65rem", padding: "0.9rem", border: "1px solid #cbd5e1", borderRadius: 8 }}>
               <strong>Editing /{editingPage.slug}</strong>
               <input type="text" value={editingPage.title} onChange={(e) => setEditingPage({ ...editingPage, title: e.target.value })} required />
+              <input type="text" placeholder={t("admin:teluguTitleLabel")} value={editingPage.title_te || ""} onChange={(e) => setEditingPage({ ...editingPage, title_te: e.target.value })} />
               <textarea rows={6} value={editingPage.content} onChange={(e) => setEditingPage({ ...editingPage, content: e.target.value })} />
+              <textarea rows={6} placeholder={t("admin:teluguContentLabel")} value={editingPage.content_te || ""} onChange={(e) => setEditingPage({ ...editingPage, content_te: e.target.value })} />
               <label style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
                 <input type="checkbox" checked={Boolean(editingPage.is_published)} onChange={(e) => setEditingPage({ ...editingPage, is_published: e.target.checked ? 1 : 0 })} />
                 <span>Published (visible publicly)</span>
@@ -390,7 +410,9 @@ export default function AdminHomepageContentPage() {
           <h2 style={{ margin: 0 }}>{faqForm.id ? "Edit FAQ" : "Add FAQ"}</h2>
           <form onSubmit={handleSaveFaq} style={{ display: "grid", gap: "0.65rem", maxWidth: 640 }}>
             <input type="text" placeholder="Question" value={faqForm.question} onChange={(e) => setFaqForm({ ...faqForm, question: e.target.value })} required />
+            <input type="text" placeholder={t("admin:teluguQuestionLabel")} value={faqForm.question_te || ""} onChange={(e) => setFaqForm({ ...faqForm, question_te: e.target.value })} />
             <textarea rows={3} placeholder="Answer" value={faqForm.answer} onChange={(e) => setFaqForm({ ...faqForm, answer: e.target.value })} required />
+            <textarea rows={3} placeholder={t("admin:teluguAnswerLabel")} value={faqForm.answer_te || ""} onChange={(e) => setFaqForm({ ...faqForm, answer_te: e.target.value })} />
             <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
               <label style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
                 <input type="checkbox" checked={faqForm.is_active} onChange={(e) => setFaqForm({ ...faqForm, is_active: e.target.checked })} />
@@ -401,7 +423,7 @@ export default function AdminHomepageContentPage() {
             <div style={{ display: "flex", gap: "0.5rem" }}>
               <button type="submit" className="btn btn-primary btn-sm">{faqForm.id ? "Update FAQ" : "Add FAQ"}</button>
               {faqForm.id && (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFaqForm({ id: null, question: "", answer: "", is_active: true, display_order: 0 })}>Cancel Edit</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFaqForm({ id: null, question: "", question_te: "", answer: "", answer_te: "", is_active: true, display_order: 0 })}>Cancel Edit</button>
               )}
             </div>
           </form>
@@ -411,7 +433,7 @@ export default function AdminHomepageContentPage() {
               <tbody>
                 {faqs.map((f) => (
                   <tr key={f.id}>
-                    <td>{f.question}</td>
+                    <td>{lv(f, "question")}</td>
                     <td>{f.is_active ? "Active" : "Inactive"}</td>
                     <td>{f.display_order}</td>
                     <td style={{ display: "flex", gap: "0.4rem" }}>

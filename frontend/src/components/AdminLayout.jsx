@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 import AdminCategoriesPage from "./AdminCategoriesPage";
 import AdminCustomersPage from "./AdminCustomersPage";
 import AdminDeliveryAreasPage from "./AdminDeliveryAreasPage";
@@ -287,6 +289,7 @@ function SectionPlaceholder({ item }) {
 
 export default function AdminLayout({ currentPath, navigate }) {
   const { user, logout, hasAnyPermission } = useAuth();
+  const { t } = useLanguage();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [variantProductId, setVariantProductId] = useState(null);
 
@@ -340,13 +343,16 @@ export default function AdminLayout({ currentPath, navigate }) {
                 aria-current={isActive ? "page" : undefined}
               >
                 <NavIcon name={item.icon} />
-                <span>{item.label}</span>
+                <span>{t(`admin.${item.id}`, { defaultValue: item.label })}</span>
               </button>
             );
           })}
         </nav>
 
         <div className="sidebar-footer">
+          <div style={{ marginBottom: "0.5rem" }}>
+            <LanguageSwitcher compact />
+          </div>
           <button
             type="button"
             className="sidebar-link"

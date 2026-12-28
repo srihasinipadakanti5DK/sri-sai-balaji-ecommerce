@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const SECTIONS = [
   ["profile", "1. Store Profile"],
@@ -18,6 +19,7 @@ const SECTIONS = [
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
 export default function AdminStoreSettingsPage({ navigate }) {
+  const { t } = useLanguage();
   const [section, setSection] = useState("profile");
   const [settings, setSettings] = useState(null);
   const [initialJson, setInitialJson] = useState("");
@@ -154,7 +156,7 @@ export default function AdminStoreSettingsPage({ navigate }) {
       <form onSubmit={handleSave} className="panel" style={{ display: "grid", gap: "1rem" }}>
         {section === "profile" && (
           <>
-            <h2 style={{ margin: 0 }}>Store Profile</h2>
+            <h2 style={{ margin: 0 }}>{t("admin:storeProfileTitle")}</h2>
             <div style={{ display: "grid", gap: "0.75rem", maxWidth: 680 }}>
               <label>
                 Full Business Name

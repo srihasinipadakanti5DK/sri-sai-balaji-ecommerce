@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, downloadAuthenticatedPdf } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
 import PrintableDocumentModal from "./PrintableDocumentModal";
-
-function formatCurrency(val) {
-  return `₹${Number(val || 0).toFixed(2)}`;
-}
 
 export default function AdminInvoicesPage() {
   const { hasPermission } = useAuth();
+  const { t, formatCurrency } = useLanguage();
   const canDownloadInv = hasPermission("invoices.download") || hasPermission("orders.view_details") || hasPermission("payments.view");
   const canDownloadRcpt = hasPermission("receipts.download") || hasPermission("payments.view") || hasPermission("pos.view_history");
   const canManageConfig = hasPermission("invoices.manage_config");
@@ -166,7 +164,7 @@ export default function AdminInvoicesPage() {
     <div className="admin-page">
       <div className="page-header-row">
         <div>
-          <h2>Invoices &amp; Receipts</h2>
+          <h2>{t("admin:invoicesTitle")}</h2>
           <p className="muted-text">
             Customer retail invoices, payment receipts, refund confirmations, POS receipts, and numbering configuration.
           </p>

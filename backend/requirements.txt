@@ -1,2 +1,6 @@
 fastapi==0.165.2
 uvicorn==0.55.0
+psycopg[binary]==3.3.11
+psycopg-pool==3.3.4
+fpdf2==2.9.0
+uharfbuzz==0.57.0

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function AdminCategoriesPage() {
+  const { t, lv } = useLanguage();
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -9,12 +11,16 @@ export default function AdminCategoriesPage() {
   const [successMsg, setSuccessMsg] = useState("");
 
   const [newName, setNewName] = useState("");
+  const [newNameTe, setNewNameTe] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [newDescTe, setNewDescTe] = useState("");
   const [creating, setCreating] = useState(false);
 
   const [editingCat, setEditingCat] = useState(null);
   const [editName, setEditName] = useState("");
+  const [editNameTe, setEditNameTe] = useState("");
   const [editDesc, setEditDesc] = useState("");
+  const [editDescTe, setEditDescTe] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
   const loadCategories = useCallback(async () => {
@@ -48,11 +54,15 @@ export default function AdminCategoriesPage() {
         method: "POST",
         body: {
           name: newName.trim(),
+          name_te: newNameTe.trim() || null,
           description: newDesc.trim() || null,
+          description_te: newDescTe.trim() || null,
         },
       });
       setNewName("");
+      setNewNameTe("");
       setNewDesc("");
+      setNewDescTe("");
       setSuccessMsg(`Category "${res.category.name}" added.`);
       await loadCategories();
     } catch (err) {
@@ -67,7 +77,9 @@ export default function AdminCategoriesPage() {
     setSuccessMsg("");
     setEditingCat(cat);
     setEditName(cat.name || "");
+    setEditNameTe(cat.name_te || "");
     setEditDesc(cat.description || "");
+    setEditDescTe(cat.description_te || "");
   }
 
   async function handleUpdate(event) {
@@ -85,7 +97,9 @@ export default function AdminCategoriesPage() {
         method: "PUT",
         body: {
           name: editName.trim(),
+          name_te: editNameTe.trim() || null,
           description: editDesc.trim() || null,
+          description_te: editDescTe.trim() || null,
         },
       });
       setSuccessMsg(`Category "${editName.trim()}" updated.`);
@@ -125,9 +139,9 @@ export default function AdminCategoriesPage() {
         </div>
       )}
 
-      <section className="panel" aria-label="Add category">
+      <section className="panel" aria-label={t("admin:addCategory")}>
         <div className="panel-header">
-          <h2>Add Category</h2>
+          <h2>{t("admin:addCategory")}</h2>
         </div>
         <form onSubmit={handleCreate} className="form-grid">
           <div>
@@ -142,6 +156,16 @@ export default function AdminCategoriesPage() {
             />
           </div>
           <div>
+            <label className="field-label" htmlFor="cat-name-te">{t("admin:teluguNameLabel")}</label>
+            <input
+              id="cat-name-te"
+              className="text-input"
+              value={newNameTe}
+              onChange={(e) => setNewNameTe(e.target.value)}
+              placeholder="ఉదా. బియ్యం & ధాన్యాలు"
+            />
+          </div>
+          <div>
             <label className="field-label" htmlFor="cat-desc">Description</label>
             <input
               id="cat-desc"
@@ -149,6 +173,16 @@ export default function AdminCategoriesPage() {
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
               placeholder="Optional description"
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="cat-desc-te">{t("admin:teluguDescLabel")}</label>
+            <input
+              id="cat-desc-te"
+              className="text-input"
+              value={newDescTe}
+              onChange={(e) => setNewDescTe(e.target.value)}
+              placeholder="ఐచ్ఛిక తెలుగు వివరణ"
             />
           </div>
           <div className="form-actions form-span-2">
@@ -176,12 +210,30 @@ export default function AdminCategoriesPage() {
               />
             </div>
             <div>
+              <label className="field-label" htmlFor="edit-cat-name-te">{t("admin:teluguNameLabel")}</label>
+              <input
+                id="edit-cat-name-te"
+                className="text-input"
+                value={editNameTe}
+                onChange={(e) => setEditNameTe(e.target.value)}
+              />
+            </div>
+            <div>
               <label className="field-label" htmlFor="edit-cat-desc">Description</label>
               <input
                 id="edit-cat-desc"
                 className="text-input"
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="edit-cat-desc-te">{t("admin:teluguDescLabel")}</label>
+              <input
+                id="edit-cat-desc-te"
+                className="text-input"
+                value={editDescTe}
+                onChange={(e) => setEditDescTe(e.target.value)}
               />
             </div>
             <div className="form-actions form-span-2">
@@ -223,8 +275,8 @@ export default function AdminCategoriesPage() {
               <tbody>
                 {categories.map((cat) => (
                   <tr key={cat.id}>
-                    <td><strong>{cat.name}</strong></td>
-                    <td>{cat.description || "—"}</td>
+                    <td><strong>{lv(cat, "name")}</strong></td>
+                    <td>{lv(cat, "description") || "—"}</td>
                     <td>{cat.product_count ?? 0}</td>
                     <td>
                       <button

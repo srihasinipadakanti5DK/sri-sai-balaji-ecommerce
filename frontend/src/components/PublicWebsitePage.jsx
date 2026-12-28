@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 export default function PublicWebsitePage({ slug, navigate }) {
+  const { t, lv } = useLanguage();
   const [page, setPage] = useState(null);
   const [faqs, setFaqs] = useState([]);
   const [storeSettings, setStoreSettings] = useState(null);
@@ -45,38 +48,39 @@ export default function PublicWebsitePage({ slug, navigate }) {
         <div className="store-brand" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
           <div className="brand-badge" aria-hidden="true">SB</div>
           <div>
-            <strong>Sri Sai Balaji Kirana &amp; General Stores</strong>
-            <span className="store-sub">Medak, Telangana – 502110</span>
+            <strong>{t("common.storeName")}</strong>
+            <span className="store-sub">{t("common.storeLocation")}</span>
           </div>
         </div>
         <div className="store-actions">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>Storefront</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/about")}>About</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/faq")}>FAQ</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/contact")}>Contact</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate("/support")}>Support Desk</button>
+          <LanguageSwitcher compact />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>{t("common.home")}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/about")}>{t("storefront.aboutUs")}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/faq")}>{t("storefront.faq")}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/contact")}>{t("storefront.contactUs")}</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate("/support")}>{t("common.support")}</button>
         </div>
       </header>
 
       <main className="store-main" style={{ maxWidth: 880, margin: "0 auto" }}>
         {loading ? (
-          <p className="muted-text">Loading page...</p>
+          <p className="muted-text">{t("common.loading")}</p>
         ) : error ? (
           <section className="panel">
             <div className="alert-banner alert-error" role="alert">{error}</div>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>Back to Storefront</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>{t("auth.backToStore")}</button>
           </section>
         ) : slug === "faq" ? (
           <section className="panel">
-            <h1 style={{ marginTop: 0 }}>Frequently Asked Questions</h1>
+            <h1 style={{ marginTop: 0 }}>{t("storefront.faq")}</h1>
             {faqs.length === 0 ? (
-              <p className="muted-text">No FAQs published yet.</p>
+              <p className="muted-text">{t("common.loading")}</p>
             ) : (
               <div style={{ display: "grid", gap: "0.75rem" }}>
                 {faqs.map((f) => (
                   <details key={f.id} style={{ border: "1px solid #e2e8f0", borderRadius: 8, padding: "0.75rem 1rem" }}>
-                    <summary style={{ cursor: "pointer", fontWeight: 600 }}>{f.question}</summary>
-                    <p style={{ margin: "0.5rem 0 0", whiteSpace: "pre-line", color: "#334155" }}>{f.answer}</p>
+                    <summary style={{ cursor: "pointer", fontWeight: 600 }}>{lv(f, "question")}</summary>
+                    <p style={{ margin: "0.5rem 0 0", whiteSpace: "pre-line", color: "#334155" }}>{lv(f, "answer")}</p>
                   </details>
                 ))}
               </div>
@@ -84,9 +88,9 @@ export default function PublicWebsitePage({ slug, navigate }) {
           </section>
         ) : (
           <section className="panel">
-            <h1 style={{ marginTop: 0 }}>{page?.title}</h1>
+            <h1 style={{ marginTop: 0 }}>{lv(page, "title")}</h1>
             <div style={{ whiteSpace: "pre-line", lineHeight: 1.6, color: "#334155" }}>
-              {page?.content}
+              {lv(page, "content")}
             </div>
 
             {slug === "contact" && storeSettings && (

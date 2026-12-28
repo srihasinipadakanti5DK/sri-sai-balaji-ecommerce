@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function AdminRouteGuard({ children, navigate, currentPath }) {
   const { user, loading, logout } = useAuth();
+  const { t } = useLanguage();
 
   useEffect(() => {
     if (!loading && !user) {
@@ -13,7 +15,7 @@ export default function AdminRouteGuard({ children, navigate, currentPath }) {
   if (loading) {
     return (
       <div className="guard-shell">
-        <div className="state-box">Verifying administrator session...</div>
+        <div className="state-box">{t("admin:verifyingAdmin")}</div>
       </div>
     );
   }
@@ -26,14 +28,13 @@ export default function AdminRouteGuard({ children, navigate, currentPath }) {
     return (
       <div className="guard-shell">
         <div className="auth-card">
-          <h1>403 — Administrator Access Required</h1>
+          <h1>{t("admin:adminAccessRequired")}</h1>
           <p className="muted-text">
-            Signed in as <strong>{user.email}</strong> ({user.role}). Only authorized store staff
-            and administrators can access the Sri Sai Balaji Admin Dashboard.
+            Signed in as <strong>{user.email}</strong> ({user.role}). {t("admin:accessDenied")}
           </p>
           <div className="guard-actions">
             <button type="button" className="btn btn-primary" onClick={() => navigate("/")}>
-              Go to Storefront
+              {t("admin:goToStorefront")}
             </button>
             <button
               type="button"
@@ -43,7 +44,7 @@ export default function AdminRouteGuard({ children, navigate, currentPath }) {
                 navigate("/login");
               }}
             >
-              Sign in as Admin
+              {t("admin:signInAsAdmin")}
             </button>
           </div>
         </div>

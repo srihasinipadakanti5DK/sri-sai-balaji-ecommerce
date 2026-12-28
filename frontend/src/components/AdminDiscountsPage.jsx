@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const CATEGORY_LABELS = {
   customer_bill: "Type A: Customer Bill Discount",
@@ -8,11 +9,8 @@ const CATEGORY_LABELS = {
   bill_offer: "Type C: Bill-Wide Offer",
 };
 
-function formatCurrency(val) {
-  return `₹${Number(val || 0).toFixed(2)}`;
-}
-
 export default function AdminDiscountsPage() {
+  const { t, formatCurrency } = useLanguage();
   const [activeTab, setActiveTab] = useState("discounts"); // discounts | loyalty
   const [discounts, setDiscounts] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -537,7 +535,7 @@ export default function AdminDiscountsPage() {
           {/* Discounts List */}
           <div className="panel">
             <div className="panel-head">
-              <h2>Configured Offers</h2>
+              <h2>{t("admin:discountsTitle")}</h2>
               <button type="button" className="btn btn-secondary btn-sm" onClick={loadAll}>
                 Refresh
               </button>
@@ -674,7 +672,7 @@ export default function AdminDiscountsPage() {
       {activeTab === "loyalty" && loyalty && (
         <div className="order-detail-grid">
           <div className="panel">
-            <h2>Loyalty Program Settings</h2>
+            <h2>{t("admin:loyaltySettingsTitle")}</h2>
             <p className="muted-text">
               Earning and redemption are disabled by default until you configure your store rates.
             </p>

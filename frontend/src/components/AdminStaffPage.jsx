@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function AdminStaffPage() {
   const { user, hasPermission, refreshUser } = useAuth();
+  const { t } = useLanguage();
   const [tab, setTab] = useState("staff");
   const [staff, setStaff] = useState([]);
   const [total, setTotal] = useState(0);
@@ -272,7 +274,7 @@ export default function AdminStaffPage() {
 
           <section className="panel">
             <div className="panel-header" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-              <h2 style={{ margin: 0, marginRight: "auto" }}>Staff Accounts</h2>
+              <h2 style={{ margin: 0, marginRight: "auto" }}>{t("admin:staffAccountsTitle")}</h2>
               <input type="text" placeholder="Search name, email, phone..." value={search} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} />
               <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setOffset(0); }}>
                 <option value="">All Roles</option>

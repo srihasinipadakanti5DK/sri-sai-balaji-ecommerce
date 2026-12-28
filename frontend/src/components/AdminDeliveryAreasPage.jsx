@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../api/client";
-
-function formatCurrency(amount) {
-  return `₹${Number(amount || 0).toFixed(2)}`;
-}
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function AdminDeliveryAreasPage() {
+  const { t, lv, formatCurrency } = useLanguage();
   const [areas, setAreas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -18,6 +16,7 @@ export default function AdminDeliveryAreasPage() {
   // Add / Edit form
   const [editingId, setEditingId] = useState(null);
   const [areaName, setAreaName] = useState("");
+  const [areaNameTe, setAreaNameTe] = useState("");
   const [city, setCity] = useState("Medak");
   const [postalCode, setPostalCode] = useState("502110");
   const [deliveryCharge, setDeliveryCharge] = useState("49");
@@ -46,6 +45,7 @@ export default function AdminDeliveryAreasPage() {
   function resetForm() {
     setEditingId(null);
     setAreaName("");
+    setAreaNameTe("");
     setCity("Medak");
     setPostalCode("502110");
     setDeliveryCharge("49");
@@ -57,6 +57,7 @@ export default function AdminDeliveryAreasPage() {
   function startEdit(area) {
     setEditingId(area.id);
     setAreaName(area.area_name || "");
+    setAreaNameTe(area.area_name_te || "");
     setCity(area.city || "Medak");
     setPostalCode(area.postal_code || "");
     setDeliveryCharge(String(area.delivery_charge ?? 0));
@@ -93,6 +94,7 @@ export default function AdminDeliveryAreasPage() {
 
     const payload = {
       area_name: areaName.trim(),
+      area_name_te: areaNameTe.trim() || null,
       city: city.trim(),
       postal_code: postalCode.trim(),
       delivery_charge: chargeNum,
@@ -191,10 +193,10 @@ export default function AdminDeliveryAreasPage() {
         {/* Form Panel */}
         <div className="panel">
           <div className="panel-head">
-            <h3>{editingId ? "Edit Delivery Area" : "Add Delivery Area / Village"}</h3>
+            <h3>{editingId ? t("admin:editDeliveryArea") : t("admin:addDeliveryArea")}</h3>
             {editingId && (
               <button type="button" className="btn btn-secondary btn-sm" onClick={resetForm}>
-                Cancel Edit
+                {t("common:cancel")}
               </button>
             )}
           </div>
@@ -212,6 +214,17 @@ export default function AdminDeliveryAreasPage() {
               placeholder="e.g., Medak Town or nearby village name"
               value={areaName}
               onChange={(e) => setAreaName(e.target.value)}
+            />
+            <label className="field-label" htmlFor="da-name-te">
+              {t("admin:teluguAreaLabel")}
+            </label>
+            <input
+              id="da-name-te"
+              type="text"
+              className="form-control"
+              placeholder="ఉదా. మెదక్ పట్టణం"
+              value={areaNameTe}
+              onChange={(e) => setAreaNameTe(e.target.value)}
             />
 
             <div className="pos-filters">
@@ -357,7 +370,10 @@ export default function AdminDeliveryAreasPage() {
                   {filteredAreas.map((area) => (
                     <tr key={area.id}>
                       <td>
-                        <strong>{area.area_name}</strong>
+                        <strong>{lv(area, "area_name")}</strong>
+                        {area.area_name_te && area.area_name_te !== lv(area, "area_name") && (
+                          <div className="muted-text">{area.area_name_te}</div>
+                        )}
                         {area.notes && <div className="muted-text">{area.notes}</div>}
                       </td>
                       <td>

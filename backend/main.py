@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 try:
-    from . import db_adapter
+    from . import db_adapter, i18n
     from .database import (
         init_db, get_connection, fetch_all, fetch_one, execute,
         get_all_products, get_product_by_id, add_product,
@@ -39,6 +39,7 @@ try:
     )
 except ImportError:
     import db_adapter
+    import i18n
     from database import (
         init_db, get_connection, fetch_all, fetch_one, execute,
         get_all_products, get_product_by_id, add_product,
@@ -194,7 +195,7 @@ def _configure_security_middleware(target_app: FastAPI, env_name: Optional[str] 
         allow_origins=origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Razorpay-Signature", "X-Razorpay-Event-Id"],
+        allow_headers=["Authorization", "Content-Type", "X-Razorpay-Signature", "X-Razorpay-Event-Id", "X-Language"],
     )
     target_app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
     return origins, hosts
@@ -326,6 +327,7 @@ class LoginInput(BaseModel):
 class ProfileUpdate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     phone: Optional[str] = Field(default=None, max_length=20)
+    preferred_language: Optional[str] = Field(default=None, max_length=16)
 
 
 class ProductCreate(BaseModel):
@@ -339,6 +341,8 @@ class ProductCreate(BaseModel):
     mrp: Optional[float] = Field(default=None, ge=0)
     unit: str = Field(default="piece", min_length=1, max_length=30)
     sku: Optional[str] = Field(default=None, max_length=64)
+    name_te: Optional[str] = Field(default=None, max_length=200)
+    description_te: Optional[str] = Field(default=None, max_length=2000)
 
 
 class ProductUpdate(ProductCreate):
@@ -348,6 +352,8 @@ class ProductUpdate(ProductCreate):
 class AdminProductCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
+    name_te: Optional[str] = Field(default=None, max_length=200)
+    description_te: Optional[str] = None
     category: str = Field(min_length=1, max_length=100)
     brand: Optional[str] = Field(default=None, max_length=100)
     image_url: Optional[str] = Field(default=None, max_length=500)
@@ -362,11 +368,15 @@ class AdminProductCreate(BaseModel):
 class CategoryInput(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     description: Optional[str] = Field(default=None, max_length=500)
+    name_te: Optional[str] = Field(default=None, max_length=100)
+    description_te: Optional[str] = Field(default=None, max_length=500)
 
 
 class AdminProductUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = ""
+    name_te: Optional[str] = Field(default=None, max_length=200)
+    description_te: Optional[str] = None
     category: str = Field(min_length=1, max_length=100)
     brand: Optional[str] = Field(default=None, max_length=100)
     image_url: Optional[str] = Field(default=None, max_length=500)
@@ -556,6 +566,7 @@ class DeliveryAreaInput(BaseModel):
     free_delivery_above: Optional[float] = Field(default=None, ge=0)
     is_active: bool = True
     notes: Optional[str] = Field(default=None, max_length=300)
+    area_name_te: Optional[str] = Field(default=None, max_length=120)
 
 
 class DeliveryAreaStatusInput(BaseModel):
@@ -784,6 +795,7 @@ def public_user(user):
         "name": user["name"],
         "email": user["email"],
         "phone": user.get("phone"),
+        "preferred_language": user.get("preferred_language") or "te-IN",
         "role": user["role"],
         "must_change_password": bool(user.get("must_change_password", 0)),
         "staff_roles": [r["role_key"] for r in roles],
@@ -878,7 +890,16 @@ def calculate_cart(user_id: int):
 
 
 
+def is_academic_demo_mode() -> bool:
+    return os.getenv("SHOPEASE_DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
+
+
 def razorpay_request(path: str, method="POST", payload=None):
+    if is_academic_demo_mode():
+        raise HTTPException(
+            status_code=403,
+            detail="External Razorpay payments and refunds are disabled in academic demonstration mode. Use simulated COD or POS.",
+        )
     key_id = os.getenv("RAZORPAY_KEY_ID")
     key_secret = os.getenv("RAZORPAY_KEY_SECRET")
     mode = os.getenv("RAZORPAY_MODE", "test").strip().lower()
@@ -908,7 +929,11 @@ def razorpay_request(path: str, method="POST", payload=None):
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "success", "message": "Sri Sai Balaji Kirana and General Stores backend is running"}
+    return {
+        "status": "success",
+        "message": "Sri Sai Balaji Kirana and General Stores backend is running",
+        "demo_mode": is_academic_demo_mode(),
+    }
 
 
 # --------------------------- Authentication ---------------------------
@@ -965,8 +990,17 @@ def update_my_profile(data: ProfileUpdate, user=Depends(get_current_user)):
         digits = "".join(ch for ch in phone_clean if ch.isdigit())
         if len(digits) < 10 or len(digits) > 15:
             raise HTTPException(status_code=422, detail="Enter a valid 10 to 15 digit phone number")
-    execute("UPDATE users SET name=?, phone=? WHERE id=?", (data.name.strip(), phone_clean, user["id"]))
-    updated = fetch_one("SELECT id,name,email,phone,role,is_active,created_at FROM users WHERE id=?", (user["id"],))
+    if data.preferred_language is not None:
+        pref_lang = data.preferred_language.strip()
+        if pref_lang not in i18n.SUPPORTED_LANGUAGES:
+            raise HTTPException(status_code=422, detail=i18n.t_msg("profile.invalid_language"))
+        execute(
+            "UPDATE users SET name=?, phone=?, preferred_language=? WHERE id=?",
+            (data.name.strip(), phone_clean, pref_lang, user["id"]),
+        )
+    else:
+        execute("UPDATE users SET name=?, phone=? WHERE id=?", (data.name.strip(), phone_clean, user["id"]))
+    updated = fetch_one("SELECT id,name,email,phone,preferred_language,role,is_active,created_at FROM users WHERE id=?", (user["id"],))
     return {"status": "success", "user": updated}
 
 
@@ -1095,9 +1129,12 @@ def list_products(search: Optional[str] = None, category: Optional[str] = None,
     params = []
     if search:
         brand_col = "COALESCE(brand,'')"
-        sql += f" AND ({_ilike('name')} OR {_ilike('description')} OR {_ilike('category')} OR {_ilike(brand_col)})"
-        term = f"%{search.strip()}%"
-        params.extend([term, term, term, term])
+        name_te_col = "COALESCE(name_te,'')"
+        desc_te_col = "COALESCE(description_te,'')"
+        sku_col = "COALESCE(sku,'')"
+        sql += f" AND ({_ilike('name')} OR {_ilike('description')} OR {_ilike('category')} OR {_ilike(brand_col)} OR {_ilike(name_te_col)} OR {_ilike(desc_te_col)} OR {_ilike(sku_col)})"
+        term = f"%{i18n.normalize_search_text(search)}%"
+        params.extend([term, term, term, term, term, term, term])
     if category:
         sql += " AND category=?"
         params.append(category)
@@ -1145,6 +1182,8 @@ def create_product(data: ProductCreate, admin=Depends(require_permission("produc
     sku = _clean_optional_text(data.sku)
     brand = _clean_optional_text(data.brand)
     image_url = _clean_optional_text(data.image_url)
+    name_te = _clean_optional_text(data.name_te)
+    description_te = _clean_optional_text(data.description_te)
     unit = data.unit.strip()
     category = data.category.strip()
     if sku and fetch_one("SELECT id FROM product_variants WHERE sku=?", (sku,)):
@@ -1154,10 +1193,10 @@ def create_product(data: ProductCreate, admin=Depends(require_permission("produc
     try:
         conn.execute("BEGIN IMMEDIATE")
         pid = db_adapter.insert_returning_id(conn, """
-            INSERT INTO products(name,description,price,category,stock,brand,image_url,mrp,unit,sku,is_active)
-            VALUES(?,?,?,?,0,?,?,?,?,?,1)
+            INSERT INTO products(name,description,price,category,stock,brand,image_url,mrp,unit,sku,name_te,description_te,is_active)
+            VALUES(?,?,?,?,0,?,?,?,?,?,?,?,1)
         """, (data.name.strip(), data.description, data.price, category,
-              brand, image_url, data.mrp, unit, sku))
+              brand, image_url, data.mrp, unit, sku, name_te, description_te))
         vid = db_adapter.insert_returning_id(conn, """
             INSERT INTO product_variants(product_id,sku,variant_name,unit,mrp,price,stock,is_default,is_active)
             VALUES(?,?,?,?,?,?,0,1,1)
@@ -1189,6 +1228,12 @@ def edit_product(product_id: int, data: ProductUpdate, admin=Depends(require_per
     product = update_product(product_id, data.name.strip(), data.description, data.price, data.category.strip(), data.stock)
     if product is None:
         raise HTTPException(status_code=404, detail="Product not found")
+    if data.name_te is not None or data.description_te is not None:
+        execute(
+            "UPDATE products SET name_te=COALESCE(?, name_te), description_te=COALESCE(?, description_te) WHERE id=?",
+            (_clean_optional_text(data.name_te), _clean_optional_text(data.description_te), product_id),
+        )
+        product = get_product_by_id(product_id)
     execute("INSERT INTO categories(name) VALUES(?) ON CONFLICT DO NOTHING", (data.category.strip(),))
     return {"status": "success", "message": "Product updated successfully", "product": enrich_product_with_variants(product)}
 
@@ -1208,7 +1253,7 @@ def list_categories():
 @app.get("/api/admin/categories")
 def admin_list_categories(admin=Depends(require_any_permission("products.view", "categories.manage"))):
     rows = fetch_all(f"""
-        SELECT c.id, c.name, c.description,
+        SELECT c.id, c.name, c.description, c.name_te, c.description_te,
                COUNT(p.id) AS product_count
         FROM categories c
         LEFT JOIN products p ON LOWER(TRIM(p.category)) = LOWER(TRIM(c.name))
@@ -1222,9 +1267,14 @@ def admin_list_categories(admin=Depends(require_any_permission("products.view", 
 def admin_create_category(data: CategoryInput, admin=Depends(require_permission("categories.manage"))):
     name = data.name.strip()
     description = _clean_optional_text(data.description)
+    name_te = _clean_optional_text(data.name_te)
+    description_te = _clean_optional_text(data.description_te)
     if fetch_one(f"SELECT id FROM categories WHERE {_ci_eq('name')}", (name,)):
         raise HTTPException(status_code=409, detail="Category already exists")
-    res = execute("INSERT INTO categories(name, description) VALUES(?, ?)", (name, description))
+    res = execute(
+        "INSERT INTO categories(name, description, name_te, description_te) VALUES(?, ?, ?, ?)",
+        (name, description, name_te, description_te),
+    )
     return {"status": "success", "category": fetch_one("SELECT * FROM categories WHERE id=?", (res["lastrowid"],))}
 
 
@@ -1232,6 +1282,8 @@ def admin_create_category(data: CategoryInput, admin=Depends(require_permission(
 def admin_update_category(category_id: int, data: CategoryInput, admin=Depends(require_permission("categories.manage"))):
     name = data.name.strip()
     description = _clean_optional_text(data.description)
+    name_te = _clean_optional_text(data.name_te)
+    description_te = _clean_optional_text(data.description_te)
     conn = get_connection()
     try:
         conn.execute("BEGIN IMMEDIATE")
@@ -1241,7 +1293,10 @@ def admin_update_category(category_id: int, data: CategoryInput, admin=Depends(r
         dup = conn.execute(f"SELECT id FROM categories WHERE {_ci_eq('name')} AND id<>?", (name, category_id)).fetchone()
         if dup is not None:
             raise HTTPException(status_code=409, detail="Another category with this name already exists")
-        conn.execute("UPDATE categories SET name=?, description=? WHERE id=?", (name, description, category_id))
+        conn.execute(
+            "UPDATE categories SET name=?, description=?, name_te=?, description_te=? WHERE id=?",
+            (name, description, name_te, description_te, category_id),
+        )
         if existing["name"] != name:
             conn.execute(f"UPDATE products SET category=? WHERE {_ci_eq('category')}", (name, existing["name"]))
         conn.commit()
@@ -1289,9 +1344,9 @@ def admin_create_product(data: AdminProductCreate, admin=Depends(require_permiss
     try:
         conn.execute("BEGIN IMMEDIATE")
         pid = db_adapter.insert_returning_id(conn, """
-            INSERT INTO products(name,description,price,category,stock,brand,image_url,mrp,unit,sku,is_active)
-            VALUES(?,?,?,?,0,?,?,?,?,?,?)
-        """, (data.name.strip(), data.description, data.price, category,
+            INSERT INTO products(name,description,name_te,description_te,price,category,stock,brand,image_url,mrp,unit,sku,is_active)
+            VALUES(?,?,?,?,?,?,0,?,?,?,?,?,?)
+        """, (data.name.strip(), data.description, _clean_optional_text(data.name_te), _clean_optional_text(data.description_te), data.price, category,
               brand, image_url, data.mrp, unit, sku, int(data.is_active)))
         conn.execute("""
             INSERT INTO product_variants(product_id,sku,variant_name,unit,mrp,price,stock,low_stock_threshold,is_default,is_active)
@@ -1328,9 +1383,9 @@ def admin_update_product(product_id: int, data: AdminProductUpdate, admin=Depend
     # Preserve existing stock, price, and variant prices.
     execute("""
         UPDATE products
-        SET name=?, description=?, category=?, brand=?, image_url=?, unit=?, is_active=?
+        SET name=?, description=?, name_te=?, description_te=?, category=?, brand=?, image_url=?, unit=?, is_active=?
         WHERE id=?
-    """, (data.name.strip(), data.description, category, brand, image_url, unit, int(data.is_active), product_id))
+    """, (data.name.strip(), data.description, _clean_optional_text(data.name_te), _clean_optional_text(data.description_te), category, brand, image_url, unit, int(data.is_active), product_id))
     execute("INSERT INTO categories(name) VALUES(?) ON CONFLICT DO NOTHING", (category,))
     updated = fetch_one("SELECT * FROM products WHERE id=?", (product_id,))
     return {
@@ -1654,7 +1709,7 @@ def list_public_delivery_areas():
     return {
         "status": "success",
         "delivery_areas": fetch_all(
-            "SELECT id, area_name, city, postal_code, delivery_charge, free_delivery_above, notes "
+            "SELECT id, area_name, area_name_te, city, postal_code, delivery_charge, free_delivery_above, notes "
             f"FROM delivery_areas WHERE is_active=1 ORDER BY {_ci_order('area_name', 'ASC')}"
         ),
     }
@@ -1686,9 +1741,9 @@ def admin_create_delivery_area(data: DeliveryAreaInput, admin=Depends(require_pe
     if existing is not None:
         raise HTTPException(status_code=409, detail="This delivery area and PIN code already exist")
     res = execute("""
-        INSERT INTO delivery_areas(area_name, city, postal_code, delivery_charge, free_delivery_above, is_active, notes)
-        VALUES(?,?,?,?,?,?,?)
-    """, (area_name, city, pin, round(float(data.delivery_charge), 2),
+        INSERT INTO delivery_areas(area_name, area_name_te, city, postal_code, delivery_charge, free_delivery_above, is_active, notes)
+        VALUES(?,?,?,?,?,?,?,?)
+    """, (area_name, _clean_optional_text(data.area_name_te), city, pin, round(float(data.delivery_charge), 2),
           round(float(data.free_delivery_above), 2) if data.free_delivery_above is not None else None,
           int(data.is_active), _clean_optional_text(data.notes)))
     return {"status": "success", "delivery_area": fetch_one("SELECT * FROM delivery_areas WHERE id=?", (res["lastrowid"],))}
@@ -1712,9 +1767,9 @@ def admin_update_delivery_area(area_id: int, data: DeliveryAreaInput, admin=Depe
         raise HTTPException(status_code=409, detail="Another delivery area with this name and PIN code already exists")
     execute("""
         UPDATE delivery_areas
-        SET area_name=?, city=?, postal_code=?, delivery_charge=?, free_delivery_above=?, is_active=?, notes=?, updated_at=CURRENT_TIMESTAMP
+        SET area_name=?, area_name_te=?, city=?, postal_code=?, delivery_charge=?, free_delivery_above=?, is_active=?, notes=?, updated_at=CURRENT_TIMESTAMP
         WHERE id=?
-    """, (area_name, city, pin, round(float(data.delivery_charge), 2),
+    """, (area_name, _clean_optional_text(data.area_name_te), city, pin, round(float(data.delivery_charge), 2),
           round(float(data.free_delivery_above), 2) if data.free_delivery_above is not None else None,
           int(data.is_active), _clean_optional_text(data.notes), area_id))
     return {"status": "success", "delivery_area": fetch_one("SELECT * FROM delivery_areas WHERE id=?", (area_id,))}
@@ -6374,6 +6429,11 @@ class HomepageSectionUpdateItem(BaseModel):
     primary_btn_url: str = ""
     secondary_btn_text: str = ""
     secondary_btn_url: str = ""
+    heading_te: Optional[str] = None
+    subheading_te: Optional[str] = None
+    description_te: Optional[str] = None
+    primary_btn_text_te: Optional[str] = None
+    secondary_btn_text_te: Optional[str] = None
     selected_ids: list[int] = Field(default_factory=list)
     is_enabled: bool = True
     display_order: int = Field(default=0, ge=0, le=1000)
@@ -6398,12 +6458,16 @@ class BannerInput(BaseModel):
 class ContentPageUpdateInput(BaseModel):
     title: str = Field(min_length=2, max_length=200)
     content: str = ""
+    title_te: Optional[str] = Field(default=None, max_length=200)
+    content_te: Optional[str] = Field(default=None, max_length=10000)
     is_published: bool = True
 
 
 class FaqInput(BaseModel):
     question: str = Field(min_length=3, max_length=400)
     answer: str = Field(min_length=3, max_length=3000)
+    question_te: Optional[str] = Field(default=None, max_length=400)
+    answer_te: Optional[str] = Field(default=None, max_length=3000)
     is_active: bool = True
     display_order: int = Field(default=0, ge=0, le=1000)
 
@@ -6418,6 +6482,11 @@ def _serialize_public_section(row: dict) -> dict:
         "heading": row["heading"],
         "subheading": row["subheading"],
         "description": row["description"],
+        "heading_te": row.get("heading_te"),
+        "subheading_te": row.get("subheading_te"),
+        "description_te": row.get("description_te"),
+        "primary_btn_text_te": row.get("primary_btn_text_te"),
+        "secondary_btn_text_te": row.get("secondary_btn_text_te"),
         "image_url": row["image_url"],
         "mobile_image_url": row["mobile_image_url"],
         "primary_btn_text": row["primary_btn_text"],
@@ -6535,11 +6604,18 @@ def admin_update_homepage_content(data: HomepageContentUpdateInput, admin=Depend
                 UPDATE homepage_content
                 SET heading=?, subheading=?, description=?, image_url=?, mobile_image_url=?,
                     primary_btn_text=?, primary_btn_url=?, secondary_btn_text=?, secondary_btn_url=?,
+                    heading_te=COALESCE(?, heading_te), subheading_te=COALESCE(?, subheading_te),
+                    description_te=COALESCE(?, description_te),
+                    primary_btn_text_te=COALESCE(?, primary_btn_text_te),
+                    secondary_btn_text_te=COALESCE(?, secondary_btn_text_te),
                     selected_ids_json=?, is_enabled=?, display_order=?, updated_by=?, updated_at=CURRENT_TIMESTAMP
                 WHERE section_key=?
             """, (
                 heading, subheading, description, image_url, mobile_image_url,
                 primary_btn_text, primary_btn_url, secondary_btn_text, secondary_btn_url,
+                _clean_optional_text(item.heading_te), _clean_optional_text(item.subheading_te),
+                _clean_optional_text(item.description_te), _clean_optional_text(item.primary_btn_text_te),
+                _clean_optional_text(item.secondary_btn_text_te),
                 json.dumps(selected_ids), 1 if item.is_enabled else 0, int(item.display_order),
                 admin["id"], item.section_key.strip(),
             ))
@@ -6619,9 +6695,11 @@ def admin_update_content_page(slug: str, data: ContentPageUpdateInput, admin=Dep
     content = _validate_cms_text(data.content, "content", 10000)
     execute("""
         UPDATE content_pages
-        SET title=?, content=?, is_published=?, updated_by=?, updated_at=CURRENT_TIMESTAMP
+        SET title=?, content=?, title_te=COALESCE(?, title_te), content_te=COALESCE(?, content_te),
+            is_published=?, updated_by=?, updated_at=CURRENT_TIMESTAMP
         WHERE slug=?
-    """, (title, content, 1 if data.is_published else 0, admin["id"], clean_slug))
+    """, (title, content, _clean_optional_text(data.title_te), _clean_optional_text(data.content_te),
+          1 if data.is_published else 0, admin["id"], clean_slug))
     return {"status": "success", "page": fetch_one("SELECT * FROM content_pages WHERE slug=?", (clean_slug,))}
 
 
@@ -6635,9 +6713,10 @@ def admin_create_faq(data: FaqInput, admin=Depends(require_permission("content.m
     q = _validate_cms_text(data.question, "question", 400, required=True)
     a = _validate_cms_text(data.answer, "answer", 3000, required=True)
     res = execute("""
-        INSERT INTO faqs(question, answer, is_active, display_order, updated_by)
-        VALUES(?, ?, ?, ?, ?)
-    """, (q, a, 1 if data.is_active else 0, int(data.display_order), admin["id"]))
+        INSERT INTO faqs(question, answer, question_te, answer_te, is_active, display_order, updated_by)
+        VALUES(?, ?, ?, ?, ?, ?, ?)
+    """, (q, a, _clean_optional_text(data.question_te), _clean_optional_text(data.answer_te),
+          1 if data.is_active else 0, int(data.display_order), admin["id"]))
     return {"status": "success", "faq": fetch_one("SELECT * FROM faqs WHERE id=?", (res["lastrowid"],))}
 
 
@@ -6649,9 +6728,11 @@ def admin_update_faq(faq_id: int, data: FaqInput, admin=Depends(require_permissi
     a = _validate_cms_text(data.answer, "answer", 3000, required=True)
     execute("""
         UPDATE faqs
-        SET question=?, answer=?, is_active=?, display_order=?, updated_by=?, updated_at=CURRENT_TIMESTAMP
+        SET question=?, answer=?, question_te=COALESCE(?, question_te), answer_te=COALESCE(?, answer_te),
+            is_active=?, display_order=?, updated_by=?, updated_at=CURRENT_TIMESTAMP
         WHERE id=?
-    """, (q, a, 1 if data.is_active else 0, int(data.display_order), admin["id"], faq_id))
+    """, (q, a, _clean_optional_text(data.question_te), _clean_optional_text(data.answer_te),
+          1 if data.is_active else 0, int(data.display_order), admin["id"], faq_id))
     return {"status": "success", "faq": fetch_one("SELECT * FROM faqs WHERE id=?", (faq_id,))}
 
 
@@ -7240,7 +7321,7 @@ def _get_invoice_settings_dict():
     return {r["setting_key"]: r["setting_value"] for r in rows}
 
 
-def _build_order_invoice_pdf(invoice: dict, order: dict) -> bytes:
+def _build_order_invoice_pdf(invoice: dict, order: dict, language: str = "en-IN") -> bytes:
     is_gst = bool(invoice.get("is_gst_invoice")) and bool((invoice.get("gstin_snapshot") or "").strip())
     title = "Tax Invoice" if is_gst else "Customer Retail Invoice"
     items_for_pdf = [
@@ -7292,10 +7373,11 @@ def _build_order_invoice_pdf(invoice: dict, order: dict) -> bytes:
         items=items_for_pdf,
         summary_lines=summary,
         footer_text=invoice.get("footer_snapshot") or "Thank you for shopping with Sri Sai Balaji Kirana and General Stores.",
+        language=language,
     )
 
 
-def _build_payment_receipt_pdf(receipt: dict, order: Optional[dict] = None) -> bytes:
+def _build_payment_receipt_pdf(receipt: dict, order: Optional[dict] = None, language: str = "en-IN") -> bytes:
     cfg = _get_invoice_settings_dict()
     is_refund = receipt["receipt_type"] == "refund_confirmation"
     title = "Refund Confirmation Receipt" if is_refund else "Payment Receipt"
@@ -7319,10 +7401,11 @@ def _build_payment_receipt_pdf(receipt: dict, order: Optional[dict] = None) -> b
         ],
         summary_lines=[("Total Paid" if not is_refund else "Grand Total Refunded", f"Rs. {float(receipt['amount']):.2f} ({receipt['currency']})")],
         footer_text=cfg.get("invoice_footer") or "Thank you for shopping with Sri Sai Balaji Kirana and General Stores.",
+        language=language,
     )
 
 
-def _build_pos_receipt_pdf(receipt: dict, sale: dict, items: list) -> bytes:
+def _build_pos_receipt_pdf(receipt: dict, sale: dict, items: list, language: str = "en-IN") -> bytes:
     items_for_pdf = [
         {
             "name": it.get("product_name_snapshot") or "Item",
@@ -7352,6 +7435,7 @@ def _build_pos_receipt_pdf(receipt: dict, sale: dict, items: list) -> bytes:
         items=items_for_pdf,
         summary_lines=summary,
         footer_text=receipt.get("footer_snapshot") or "Thank you for shopping with Sri Sai Balaji Kirana and General Stores.",
+        language=language,
     )
 
 
@@ -7412,12 +7496,13 @@ def download_my_invoice_pdf(invoice_id: int, user=Depends(get_current_user)):
 
 
 @app.get("/api/orders/{order_id}/invoice/pdf")
-def download_my_order_invoice_pdf(order_id: int, user=Depends(get_current_user)):
+def download_my_order_invoice_pdf(order_id: int, request: Request, user=Depends(get_current_user)):
     get_owned_order(order_id, user)
     inv = fetch_one("SELECT * FROM invoices WHERE order_id=?", (order_id,))
     if inv is None:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    pdf_bytes = _build_order_invoice_pdf(inv, order_details(order_id))
+    lang = i18n.resolve_request_language(request.headers.get("X-Language"), request.headers.get("Accept-Language"), user.get("preferred_language"))
+    pdf_bytes = _build_order_invoice_pdf(inv, order_details(order_id), language=lang)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -7451,12 +7536,13 @@ def get_my_receipt(receipt_id: int, user=Depends(get_current_user)):
 
 
 @app.get("/api/receipts/{receipt_id}/pdf")
-def download_my_receipt_pdf(receipt_id: int, user=Depends(get_current_user)):
+def download_my_receipt_pdf(receipt_id: int, request: Request, user=Depends(get_current_user)):
     row = fetch_one("SELECT * FROM payment_receipts WHERE id=? AND user_id=?", (receipt_id, user["id"]))
     if row is None:
         raise HTTPException(status_code=404, detail="Receipt not found")
     order_row = fetch_one("SELECT id, order_number FROM orders WHERE id=?", (row["order_id"],)) if row.get("order_id") else None
-    pdf_bytes = _build_payment_receipt_pdf(row, order_row)
+    lang = i18n.resolve_request_language(request.headers.get("X-Language"), request.headers.get("Accept-Language"), user.get("preferred_language"))
+    pdf_bytes = _build_payment_receipt_pdf(row, order_row, language=lang)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -7505,11 +7591,12 @@ def admin_get_invoice_by_id(invoice_id: int, admin=Depends(require_any_permissio
 
 
 @app.get("/api/admin/invoices/{invoice_id}/pdf")
-def admin_download_invoice_pdf(invoice_id: int, admin=Depends(require_any_permission("invoices.download", "orders.view_details", "payments.view"))):
+def admin_download_invoice_pdf(invoice_id: int, request: Request, admin=Depends(require_any_permission("invoices.download", "orders.view_details", "payments.view"))):
     inv = fetch_one("SELECT * FROM invoices WHERE id=?", (invoice_id,))
     if inv is None:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    pdf_bytes = _build_order_invoice_pdf(inv, order_details(inv["order_id"]))
+    lang = i18n.resolve_request_language(request.headers.get("X-Language"), request.headers.get("Accept-Language"), admin.get("preferred_language"))
+    pdf_bytes = _build_order_invoice_pdf(inv, order_details(inv["order_id"]), language=lang)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -7518,11 +7605,12 @@ def admin_download_invoice_pdf(invoice_id: int, admin=Depends(require_any_permis
 
 
 @app.get("/api/admin/orders/{order_id}/invoice/pdf")
-def admin_download_order_invoice_pdf(order_id: int, admin=Depends(require_any_permission("invoices.download", "orders.view_details", "payments.view"))):
+def admin_download_order_invoice_pdf(order_id: int, request: Request, admin=Depends(require_any_permission("invoices.download", "orders.view_details", "payments.view"))):
     inv = fetch_one("SELECT * FROM invoices WHERE order_id=?", (order_id,))
     if inv is None:
         raise HTTPException(status_code=404, detail="Invoice not found")
-    pdf_bytes = _build_order_invoice_pdf(inv, order_details(order_id))
+    lang = i18n.resolve_request_language(request.headers.get("X-Language"), request.headers.get("Accept-Language"), admin.get("preferred_language"))
+    pdf_bytes = _build_order_invoice_pdf(inv, order_details(order_id), language=lang)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -7561,12 +7649,13 @@ def admin_list_payment_receipts(
 
 
 @app.get("/api/admin/payment-receipts/{receipt_id}/pdf")
-def admin_download_payment_receipt_pdf(receipt_id: int, admin=Depends(require_any_permission("receipts.download", "payments.view"))):
+def admin_download_payment_receipt_pdf(receipt_id: int, request: Request, admin=Depends(require_any_permission("receipts.download", "payments.view"))):
     row = fetch_one("SELECT * FROM payment_receipts WHERE id=?", (receipt_id,))
     if row is None:
         raise HTTPException(status_code=404, detail="Receipt not found")
     order_row = fetch_one("SELECT id, order_number FROM orders WHERE id=?", (row["order_id"],)) if row.get("order_id") else None
-    pdf_bytes = _build_payment_receipt_pdf(row, order_row)
+    lang = i18n.resolve_request_language(request.headers.get("X-Language"), request.headers.get("Accept-Language"), admin.get("preferred_language"))
+    pdf_bytes = _build_payment_receipt_pdf(row, order_row, language=lang)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -7575,7 +7664,7 @@ def admin_download_payment_receipt_pdf(receipt_id: int, admin=Depends(require_an
 
 
 @app.get("/api/admin/inventory/in-store-sales/{sale_id}/receipt/pdf")
-def admin_download_pos_receipt_pdf(sale_id: int, admin=Depends(require_any_permission("pos.view_history", "receipts.download"))):
+def admin_download_pos_receipt_pdf(sale_id: int, request: Request, admin=Depends(require_any_permission("pos.view_history", "receipts.download"))):
     sale = fetch_one("SELECT * FROM in_store_sales WHERE id=?", (sale_id,))
     if sale is None:
         raise HTTPException(status_code=404, detail="POS sale not found")
@@ -7592,7 +7681,12 @@ def admin_download_pos_receipt_pdf(sale_id: int, admin=Depends(require_any_permi
             "footer_snapshot": "Thank you for shopping with Sri Sai Balaji Kirana and General Stores.",
             "created_at": sale["created_at"],
         }
-    pdf_bytes = _build_pos_receipt_pdf(receipt, sale, items)
+    pdf_bytes = _build_pos_receipt_pdf(
+        receipt,
+        sale,
+        items,
+        language=i18n.resolve_request_language(request.headers.get("X-Language"), request.headers.get("Accept-Language"), admin.get("preferred_language")),
+    )
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",

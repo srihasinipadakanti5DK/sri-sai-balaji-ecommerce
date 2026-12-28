@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest, downloadAuthenticatedPdf } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const PAYMENT_METHODS = [
-  { id: "CASH", label: "Cash" },
-  { id: "UPI", label: "UPI" },
-  { id: "CARD", label: "Card" },
+  { id: "CASH", labelKey: "pos_inventory:cash" },
+  { id: "UPI", labelKey: "pos_inventory:upi" },
+  { id: "CARD", labelKey: "pos_inventory:card" },
 ];
 
 function generateSaleReference() {
@@ -16,11 +17,8 @@ function generateSaleReference() {
   return `POS-${datePart}-${timePart}-${rand}`;
 }
 
-function formatCurrency(amount) {
-  return `₹${Number(amount || 0).toFixed(2)}`;
-}
-
 export default function AdminPOSPage() {
+  const { t, lv, formatCurrency } = useLanguage();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -100,14 +98,16 @@ export default function AdminPOSPage() {
   }, [products]);
 
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim().normalize("NFC").toLowerCase();
     return activeProducts.filter((p) => {
       if (categoryFilter && p.category !== categoryFilter) {
         return false;
       }
       if (!q) return true;
       const productMatch =
-        (p.name || "").toLowerCase().includes(q) ||
+        (p.name || "").normalize("NFC").toLowerCase().includes(q) ||
+        (p.name_te || "").normalize("NFC").toLowerCase().includes(q) ||
+        (p.description_te || "").normalize("NFC").toLowerCase().includes(q) ||
         (p.brand || "").toLowerCase().includes(q) ||
         (p.sku || "").toLowerCase().includes(q);
       const variantMatch = p.activeVariants.some(
@@ -315,21 +315,21 @@ export default function AdminPOSPage() {
             <input
               type="search"
               className="form-control"
-              placeholder="Search product name, brand, or SKU..."
+              placeholder={t("pos_inventory:searchProduct")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              aria-label="Search products by name, brand, or SKU"
+              aria-label={t("pos_inventory:searchProduct")}
             />
             <select
               className="form-control"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              aria-label="Filter by category"
+              aria-label={t("common:categories")}
             >
-              <option value="">All Categories</option>
+              <option value="">{t("storefront:allCategories")}</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.name}>
-                  {cat.name}
+                  {lv(cat, "name")}
                 </option>
               ))}
             </select>
@@ -375,7 +375,7 @@ export default function AdminPOSPage() {
                       )}
                       <div className="pos-product-meta">
                         <div className="pos-product-cat">{product.category}</div>
-                        <h3 className="pos-product-name">{product.name}</h3>
+                        <h3 className="pos-product-name">{lv(product, "name")}</h3>
                         {product.brand && <div className="pos-product-brand">{product.brand}</div>}
                       </div>
                     </div>
@@ -445,7 +445,7 @@ export default function AdminPOSPage() {
           <div className="panel pos-bill-panel">
             <div className="panel-head">
               <div>
-                <h2>Current Counter Bill</h2>
+                <h2>{t("pos_inventory:counterCart")}</h2>
                 <div className="pos-ref-tag">Ref: {saleReference}</div>
               </div>
               <button
@@ -454,7 +454,7 @@ export default function AdminPOSPage() {
                 onClick={handleClearBill}
                 disabled={submitting}
               >
-                New Bill
+                {t("pos_inventory:clearCart")}
               </button>
             </div>
 
@@ -466,7 +466,7 @@ export default function AdminPOSPage() {
 
             {cart.length === 0 ? (
               <div className="empty-state">
-                No items in the current bill. Select products from the catalog to begin.
+                {t("pos_inventory:emptyCounterCart")}
               </div>
             ) : (
               <div className="pos-cart-list">
@@ -543,17 +543,17 @@ export default function AdminPOSPage() {
                   </span>
                 </div>
                 <div className="pos-total-row">
-                  <span>Subtotal</span>
+                  <span>{t("pos_inventory:subtotal")}</span>
                   <span>{formatCurrency(grandTotal)}</span>
                 </div>
                 {Number(discountPreview.total_discount) > 0 && (
                   <div className="pos-total-row">
-                    <span>Discount / Loyalty</span>
+                    <span>{t("common:discount")}</span>
                     <strong>−{formatCurrency(discountPreview.total_discount)}</strong>
                   </div>
                 )}
                 <div className="pos-total-row pos-grand-total">
-                  <span>Payable Total</span>
+                  <span>{t("pos_inventory:grandTotal")}</span>
                   <strong>
                     {formatCurrency(
                       Number(discountPreview.total_discount) > 0
@@ -670,8 +670,8 @@ export default function AdminPOSPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Payment Method</label>
-                <div className="pos-payment-methods" role="group" aria-label="Payment method">
+                <label className="form-label">{t("pos_inventory:paymentMethod")}</label>
+                <div className="pos-payment-methods" role="group" aria-label={t("pos_inventory:paymentMethod")}>
                   {PAYMENT_METHODS.map((pm) => (
                     <button
                       key={pm.id}
@@ -680,7 +680,7 @@ export default function AdminPOSPage() {
                       onClick={() => setPaymentMethod(pm.id)}
                       disabled={submitting}
                     >
-                      {pm.label}
+                      {t(pm.labelKey)}
                     </button>
                   ))}
                 </div>
@@ -688,7 +688,7 @@ export default function AdminPOSPage() {
 
               <div className="form-group">
                 <label htmlFor="pos-customer-name" className="form-label">
-                  Customer Name (Optional)
+                  {t("pos_inventory:customerNameOptional")}
                 </label>
                 <input
                   id="pos-customer-name"
@@ -704,7 +704,7 @@ export default function AdminPOSPage() {
 
               <div className="form-group">
                 <label htmlFor="pos-notes" className="form-label">
-                  Bill Notes (Optional)
+                  {t("pos_inventory:notesOptional")}
                 </label>
                 <input
                   id="pos-notes"
@@ -724,8 +724,8 @@ export default function AdminPOSPage() {
                 disabled={cart.length === 0 || submitting}
               >
                 {submitting
-                  ? "Recording Sale..."
-                  : `Complete Sale · ${formatCurrency(grandTotal)}`}
+                  ? t("pos_inventory:completingSale")
+                  : `${t("pos_inventory:completeSale")} · ${formatCurrency(grandTotal)}`}
               </button>
             </form>
           </div>
@@ -748,7 +748,7 @@ export default function AdminPOSPage() {
                     className="btn btn-secondary btn-sm"
                     onClick={() => window.print()}
                   >
-                    Print Receipt
+                    {t("pos_inventory:printReceipt")}
                   </button>
                   <button
                     type="button"
@@ -760,7 +760,7 @@ export default function AdminPOSPage() {
                       ).catch((err) => setError(err.message || "Could not download POS receipt PDF."))
                     }
                   >
-                    Download PDF
+                    {t("pos_inventory:downloadReceiptPdf")}
                   </button>
                 </div>
               </div>

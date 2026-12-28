@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function AdminNotificationsPage() {
+  const { t } = useLanguage();
   const [tab, setTab] = useState("history");
   const [summary, setSummary] = useState(null);
   const [notifications, setNotifications] = useState([]);
@@ -268,7 +270,7 @@ export default function AdminNotificationsPage() {
       {tab === "history" && (
         <section className="panel">
           <div className="panel-header" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-            <h2 style={{ margin: 0, marginRight: "auto" }}>Notification History</h2>
+            <h2 style={{ margin: 0, marginRight: "auto" }}>{t("admin:notificationsHistoryTitle")}</h2>
             <input
               type="text"
               placeholder="Search title, message, customer..."
@@ -395,7 +397,7 @@ export default function AdminNotificationsPage() {
 
       {tab === "templates" && (
         <section className="panel">
-          <h2 style={{ marginTop: 0 }}>Notification Templates</h2>
+          <h2 style={{ marginTop: 0 }}>{t("admin:templatesTitle")}</h2>
           {editingTpl && (
             <form onSubmit={handleSaveTemplate} style={{ marginBottom: "1rem", padding: "1rem", border: "1px solid #cbd5e1", borderRadius: 8, display: "grid", gap: "0.65rem" }}>
               <strong>Editing: {editingTpl.template_key} ({editingTpl.channel})</strong>

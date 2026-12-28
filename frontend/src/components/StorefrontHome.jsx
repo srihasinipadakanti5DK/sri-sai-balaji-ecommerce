@@ -2,16 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import "../styles/storefront.css";
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 import CartCheckoutDrawer from "./CartCheckoutDrawer";
 
 const PAGE_SIZE = 12;
 
-function formatCurrency(amount) {
-  return `₹${Number(amount || 0).toFixed(2)}`;
-}
-
 export default function StorefrontHome({ navigate }) {
   const { user, logout } = useAuth();
+  const { t, lv, formatCurrency } = useLanguage();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -144,7 +143,7 @@ export default function StorefrontHome({ navigate }) {
       return;
     }
     if (!variant || Number(variant.stock) <= 0) {
-      setFeedbackError(`${product.name} (${variant?.variant_name || "Standard"}) is out of stock.`);
+      setFeedbackError(t("storefront:variantOutOfStock", { name: lv(product, "name"), variant: variant?.variant_name || "Standard" }));
       return;
     }
 
@@ -160,9 +159,9 @@ export default function StorefrontHome({ navigate }) {
         },
       });
       setCart(res);
-      setFeedback(`Added ${product.name} (${variant.variant_name}) to your cart.`);
+      setFeedback(t("storefront:addedToCart", { name: lv(product, "name"), variant: variant.variant_name }));
     } catch (err) {
-      setFeedbackError(err.message || "Could not add item to cart.");
+      setFeedbackError(err.message || t("storefront:addToCartFailed"));
     } finally {
       setAddingKey("");
     }
@@ -186,21 +185,21 @@ export default function StorefrontHome({ navigate }) {
       <article key={product.id} className="product-card">
         <div className="product-card-img-wrap">
           {product.image_url ? (
-            <img src={product.image_url} alt={product.name} className="product-card-img" />
+            <img src={product.image_url} alt={lv(product, "name")} className="product-card-img" />
           ) : (
             <div className="product-card-placeholder" aria-hidden="true">
-              {(product.name || "G").slice(0, 1).toUpperCase()}
+              {(lv(product, "name") || "G").slice(0, 1).toUpperCase()}
             </div>
           )}
         </div>
 
-        <div className="product-cat">{product.category || "Groceries"}</div>
-        <h3>{product.name}</h3>
+        <div className="product-cat">{product.category || t("common:products")}</div>
+        <h3>{lv(product, "name")}</h3>
         {product.brand && <div className="muted-text">{product.brand}</div>}
-        <p className="product-desc">{product.description || "Quality store essential."}</p>
+        <p className="product-desc">{lv(product, "description") || t("storefront:qualityEssential")}</p>
 
         {activeVars.length > 0 && (
-          <div className="variant-pill-row" role="group" aria-label={`Pack sizes for ${product.name}`}>
+          <div className="variant-pill-row" role="group" aria-label={lv(product, "name")}>
             {activeVars.map((v) => (
               <button
                 key={v.id}
@@ -222,7 +221,7 @@ export default function StorefrontHome({ navigate }) {
             {mrp && Number(mrp) > price && (
               <span className="product-mrp">{formatCurrency(mrp)}</span>
             )}
-            <div className="muted-text">Per {unit}</div>
+            <div className="muted-text">{t("storefront:perUnit", { unit })}</div>
           </div>
           <span
             className={`badge ${
@@ -233,7 +232,7 @@ export default function StorefrontHome({ navigate }) {
                 : "badge-ok"
             }`}
           >
-            {stock === 0 ? "Out of stock" : `${stock} in stock`}
+            {stock === 0 ? t("common.outOfStock") : `${stock} ${t("common.inStock")}`}
           </span>
         </div>
 
@@ -246,7 +245,7 @@ export default function StorefrontHome({ navigate }) {
               setDetailQty(1);
             }}
           >
-            Details
+            {t("storefront.viewDetails")}
           </button>
           <button
             type="button"
@@ -254,7 +253,7 @@ export default function StorefrontHome({ navigate }) {
             disabled={stock === 0 || !activeVariant || isBusy}
             onClick={() => handleAddToCart(product, activeVariant, 1)}
           >
-            {stock === 0 ? "Unavailable" : isBusy ? "Adding..." : "Add to Cart"}
+            {stock === 0 ? t("common.outOfStock") : isBusy ? t("common.loading") : t("common.addToCart")}
           </button>
         </div>
       </article>
@@ -267,18 +266,19 @@ export default function StorefrontHome({ navigate }) {
         <div className="store-brand">
           <div className="brand-badge" aria-hidden="true">SB</div>
           <div>
-            <strong>Sri Sai Balaji Kirana &amp; General Stores</strong>
-            <span className="store-sub">Medak, Telangana – 502110</span>
+            <strong>{t("common.storeName")}</strong>
+            <span className="store-sub">{t("common.storeLocation")}</span>
           </div>
         </div>
 
         <div className="store-actions">
+          <LanguageSwitcher compact />
           <button
             type="button"
             className="btn btn-secondary btn-sm"
             onClick={() => setCartOpen(true)}
           >
-            Cart ({cart?.item_count ?? cart?.total_items ?? 0})
+            {t("common.cart")} ({cart?.item_count ?? cart?.total_items ?? 0})
           </button>
 
           {user ? (
@@ -287,30 +287,30 @@ export default function StorefrontHome({ navigate }) {
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => navigate("/notifications")}
-                aria-label={`Notifications (${unreadNotifications} unread)`}
+                aria-label={`${t("common.notifications")} (${unreadNotifications})`}
               >
-                Notifications{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
+                {t("common.notifications")}{unreadNotifications > 0 ? ` (${unreadNotifications})` : ""}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={openMyOrders}
               >
-                My Orders
+                {t("common.myOrders")}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => navigate("/account")}
               >
-                My Account
+                {t("common.account")}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => navigate("/support")}
               >
-                Support
+                {t("common:support")}
               </button>
               <span className="user-pill">{user.name}</span>
               {(user.role === "admin" || user.role === "staff") && (
@@ -319,11 +319,11 @@ export default function StorefrontHome({ navigate }) {
                   className="btn btn-primary btn-sm"
                   onClick={() => navigate("/admin")}
                 >
-                  Admin Dashboard
+                  {t("common:adminPanel")}
                 </button>
               )}
               <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>
-                Logout
+                {t("common:logout")}
               </button>
             </>
           ) : (
@@ -332,7 +332,7 @@ export default function StorefrontHome({ navigate }) {
               className="btn btn-primary btn-sm"
               onClick={() => navigate("/login", { redirectTo: "/" })}
             >
-              Sign In / Register
+              {t("common:signInRegister")}
             </button>
           )}
         </div>
@@ -343,16 +343,15 @@ export default function StorefrontHome({ navigate }) {
           const heroSec = homepageData.sections.find((s) => s.section_key === "hero");
           if (homepageData.sections.length > 0 && !heroSec) return null;
           return (
-            <section className="store-hero" aria-label="Store Overview">
+            <section className="store-hero" aria-label={t("common:storeName")}>
               <div>
-                <h1>{heroSec?.heading || "Sri Sai Balaji Kirana & General Stores"}</h1>
+                <h1>{lv(heroSec, "heading") || t("common:storeName")}</h1>
                 <p>
-                  {heroSec?.description ||
-                    "Fresh groceries, grains, cooking essentials, and household items in Medak, Telangana – 502110. Shop online with live store stock."}
+                  {lv(heroSec, "description") || t("storefront:heroSubtitle")}
                 </p>
-                {heroSec && (heroSec.primary_btn_text || heroSec.secondary_btn_text) && (
+                {heroSec && (lv(heroSec, "primary_btn_text") || lv(heroSec, "secondary_btn_text")) && (
                   <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.65rem" }}>
-                    {heroSec.primary_btn_text && (
+                    {lv(heroSec, "primary_btn_text") && (
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
@@ -360,10 +359,10 @@ export default function StorefrontHome({ navigate }) {
                           if (heroSec.primary_btn_url?.startsWith("/")) navigate(heroSec.primary_btn_url);
                         }}
                       >
-                        {heroSec.primary_btn_text}
+                        {lv(heroSec, "primary_btn_text")}
                       </button>
                     )}
-                    {heroSec.secondary_btn_text && (
+                    {lv(heroSec, "secondary_btn_text") && (
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -371,18 +370,18 @@ export default function StorefrontHome({ navigate }) {
                           if (heroSec.secondary_btn_url?.startsWith("/")) navigate(heroSec.secondary_btn_url);
                         }}
                       >
-                        {heroSec.secondary_btn_text}
+                        {lv(heroSec, "secondary_btn_text")}
                       </button>
                     )}
                   </div>
                 )}
               </div>
               <div className="hero-highlights">
-                <strong>How Ordering Works</strong>
-                <span>• Home Delivery in Medak &amp; configured nearby villages</span>
-                <span>• Free Store Pickup at Medak counter</span>
-                <span>• Delivery timing confirmed by our store after order review</span>
-                <span>• Cash on Delivery &amp; Razorpay online payment supported</span>
+                <strong>{t("storefront:howOrderingWorks")}</strong>
+                <span>{t("storefront:highlightDelivery")}</span>
+                <span>{t("storefront:highlightPickup")}</span>
+                <span>{t("storefront:highlightTiming")}</span>
+                <span>{t("storefront:highlightPayment")}</span>
               </div>
             </section>
           );
@@ -428,7 +427,7 @@ export default function StorefrontHome({ navigate }) {
         )}
 
         {/* Category Strip */}
-        <div className="store-cat-strip" role="navigation" aria-label="Product categories">
+        <div className="store-cat-strip" role="navigation" aria-label={t("common:categories")}>
           <button
             type="button"
             className={`cat-chip ${selectedCategory === "" ? "is-active" : ""}`}
@@ -437,7 +436,7 @@ export default function StorefrontHome({ navigate }) {
               setPage(1);
             }}
           >
-            All Categories
+            {t("storefront:allCategories")}
           </button>
           {categories.map((cat) => (
             <button
@@ -449,7 +448,7 @@ export default function StorefrontHome({ navigate }) {
                 setPage(1);
               }}
             >
-              {cat.name}
+              {lv(cat, "name")}
             </button>
           ))}
         </div>
@@ -459,13 +458,13 @@ export default function StorefrontHome({ navigate }) {
           <input
             type="search"
             className="form-control"
-            placeholder="Search groceries by product name or brand..."
+            placeholder={t("storefront:searchPlaceholder")}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
             }}
-            aria-label="Search products"
+            aria-label={t("storefront:searchPlaceholder")}
           />
           <select
             className="form-control"
@@ -474,12 +473,12 @@ export default function StorefrontHome({ navigate }) {
               setSortBy(e.target.value);
               setPage(1);
             }}
-            aria-label="Sort products"
+            aria-label={t("storefront:sortNewest")}
           >
-            <option value="newest">Sort: Newest</option>
-            <option value="price_low">Price: Low to High</option>
-            <option value="price_high">Price: High to Low</option>
-            <option value="name">Name: A to Z</option>
+            <option value="newest">{t("storefront:sortNewest")}</option>
+            <option value="price_low">{t("storefront:sortPriceLow")}</option>
+            <option value="price_high">{t("storefront:sortPriceHigh")}</option>
+            <option value="name">{t("storefront:sortName")}</option>
           </select>
         </div>
 
@@ -500,10 +499,10 @@ export default function StorefrontHome({ navigate }) {
                   : categories;
               if (chosenCats.length === 0) return null;
               return (
-                <section key={sec.section_key} aria-label={sec.heading || "Featured Categories"} style={{ marginBottom: 20 }}>
+                <section key={sec.section_key} aria-label={lv(sec, "heading") || t("storefront:shopByCategory")} style={{ marginBottom: 20 }}>
                   <div className="store-section-head">
-                    <h2>{sec.heading || "Shop by Category"}</h2>
-                    {sec.description && <span className="muted-text">{sec.description}</span>}
+                    <h2>{lv(sec, "heading") || t("storefront:shopByCategory")}</h2>
+                    {lv(sec, "description") && <span className="muted-text">{lv(sec, "description")}</span>}
                   </div>
                   <div className="store-cat-strip">
                     {chosenCats.map((cat) => (
@@ -516,7 +515,7 @@ export default function StorefrontHome({ navigate }) {
                           setPage(1);
                         }}
                       >
-                        {cat.name}
+                        {lv(cat, "name")}
                       </button>
                     ))}
                   </div>
@@ -530,10 +529,10 @@ export default function StorefrontHome({ navigate }) {
                   : featuredProducts;
               if (chosenProds.length === 0) return null;
               return (
-                <section key={sec.section_key} aria-label={sec.heading || "Featured Products"} style={{ marginBottom: 24 }}>
+                <section key={sec.section_key} aria-label={lv(sec, "heading") || t("storefront:featuredProducts")} style={{ marginBottom: 24 }}>
                   <div className="store-section-head">
-                    <h2>{sec.heading || "Featured Products"}</h2>
-                    {sec.description && <span className="muted-text">{sec.description}</span>}
+                    <h2>{lv(sec, "heading") || t("storefront:featuredProducts")}</h2>
+                    {lv(sec, "description") && <span className="muted-text">{lv(sec, "description")}</span>}
                   </div>
                   <div className="product-grid">{chosenProds.map(renderProductCard)}</div>
                 </section>
@@ -543,12 +542,12 @@ export default function StorefrontHome({ navigate }) {
               <section key={sec.section_key} className="panel" style={{ marginBottom: 16 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
                   <div>
-                    <h2 style={{ margin: "0 0 0.25rem", fontSize: "1.1rem" }}>{sec.heading}</h2>
-                    {sec.description && <p className="muted-text" style={{ margin: 0 }}>{sec.description}</p>}
+                    <h2 style={{ margin: "0 0 0.25rem", fontSize: "1.1rem" }}>{lv(sec, "heading")}</h2>
+                    {lv(sec, "description") && <p className="muted-text" style={{ margin: 0 }}>{lv(sec, "description")}</p>}
                   </div>
-                  {(sec.primary_btn_text || sec.secondary_btn_text) && (
+                  {(lv(sec, "primary_btn_text") || lv(sec, "secondary_btn_text")) && (
                     <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                      {sec.primary_btn_text && sec.primary_btn_url && (
+                      {lv(sec, "primary_btn_text") && sec.primary_btn_url && (
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
@@ -556,10 +555,10 @@ export default function StorefrontHome({ navigate }) {
                             if (sec.primary_btn_url.startsWith("/")) navigate(sec.primary_btn_url);
                           }}
                         >
-                          {sec.primary_btn_text}
+                          {lv(sec, "primary_btn_text")}
                         </button>
                       )}
-                      {sec.secondary_btn_text && sec.secondary_btn_url && (
+                      {lv(sec, "secondary_btn_text") && sec.secondary_btn_url && (
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
@@ -567,7 +566,7 @@ export default function StorefrontHome({ navigate }) {
                             if (sec.secondary_btn_url.startsWith("/")) navigate(sec.secondary_btn_url);
                           }}
                         >
-                          {sec.secondary_btn_text}
+                          {lv(sec, "secondary_btn_text")}
                         </button>
                       )}
                     </div>
@@ -578,17 +577,17 @@ export default function StorefrontHome({ navigate }) {
           })}
 
         {/* Full Catalogue */}
-        <section aria-label="Product catalogue">
+        <section aria-label={t("storefront:allProducts")}>
           <div className="store-section-head">
-            <h2>{selectedCategory || "All Products"}</h2>
-            <span className="muted-text">{products.length} product(s)</span>
+            <h2>{selectedCategory ? (lv(categories.find((c) => c.name === selectedCategory), "name") || selectedCategory) : t("storefront:allProducts")}</h2>
+            <span className="muted-text">{t("storefront:productCount", { count: products.length })}</span>
           </div>
 
           {loading ? (
-            <div className="state-box">Loading store catalog...</div>
+            <div className="state-box">{t("storefront:loadingCatalog")}</div>
           ) : pagedProducts.length === 0 ? (
             <div className="state-box">
-              No active products match your search or category filter.
+              {t("storefront:noMatchingProducts")}
             </div>
           ) : (
             <>
@@ -601,10 +600,10 @@ export default function StorefrontHome({ navigate }) {
                     disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
-                    Previous
+                    {t("common:previous")}
                   </button>
                   <span>
-                    Page {page} of {totalPages}
+                    {t("common:pageOf", { page, total: totalPages })}
                   </span>
                   <button
                     type="button"
@@ -612,7 +611,7 @@ export default function StorefrontHome({ navigate }) {
                     disabled={page >= totalPages}
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   >
-                    Next
+                    {t("common:next")}
                   </button>
                 </div>
               )}
@@ -622,8 +621,8 @@ export default function StorefrontHome({ navigate }) {
       </main>
 
       <footer className="store-footer">
-        <strong>Sri Sai Balaji Kirana and General Stores</strong> · Medak, Telangana – 502110 ·
-        Home Delivery (Medak &amp; configured nearby villages) &amp; Store Pickup
+        <strong>{t("common:storeName")}</strong> · {t("common:storeLocation")} ·{" "}
+        {t("storefront:footerSummary")}
       </footer>
 
       {/* Product Details Modal */}
@@ -632,17 +631,17 @@ export default function StorefrontHome({ navigate }) {
           className="store-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={detailProduct.name}
+          aria-label={lv(detailProduct, "name")}
         >
           <div className="store-modal">
             <div className="drawer-head">
-              <h2>{detailProduct.name}</h2>
+              <h2>{lv(detailProduct, "name")}</h2>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => setDetailProduct(null)}
               >
-                Close
+                {t("common:close")}
               </button>
             </div>
             {(() => {
@@ -656,18 +655,18 @@ export default function StorefrontHome({ navigate }) {
                   {detailProduct.image_url && (
                     <img
                       src={detailProduct.image_url}
-                      alt={detailProduct.name}
+                      alt={lv(detailProduct, "name")}
                       style={{ maxHeight: 220, objectFit: "contain", borderRadius: 8 }}
                     />
                   )}
                   <div className="muted-text">
-                    Category: {detailProduct.category}
-                    {detailProduct.brand ? ` · Brand: ${detailProduct.brand}` : ""}
+                    {t("storefront:categoryLabel")}: {detailProduct.category}
+                    {detailProduct.brand ? ` · ${t("storefront:brandLabel")}: ${detailProduct.brand}` : ""}
                   </div>
-                  <p>{detailProduct.description || "Available at Sri Sai Balaji Kirana & General Stores."}</p>
+                  <p>{lv(detailProduct, "description") || t("storefront:availableAtStore")}</p>
 
                   <div>
-                    <strong>Select Package Size:</strong>
+                    <strong>{t("storefront:selectPackageSize")}</strong>
                     <div className="variant-pill-row" style={{ marginTop: 8 }}>
                       {activeVars.map((v) => (
                         <button
@@ -691,25 +690,25 @@ export default function StorefrontHome({ navigate }) {
                   {activeVar && (
                     <div className="pos-totals-box">
                       <div className="pos-total-row">
-                        <span>Selling Price ({activeVar.unit})</span>
+                        <span>{t("storefront:sellingPrice", { unit: activeVar.unit })}</span>
                         <strong>{formatCurrency(activeVar.price)}</strong>
                       </div>
                       {activeVar.mrp && Number(activeVar.mrp) > Number(activeVar.price) && (
                         <div className="pos-total-row">
-                          <span>MRP</span>
+                          <span>{t("storefront:mrpLabel")}</span>
                           <span className="product-mrp">{formatCurrency(activeVar.mrp)}</span>
                         </div>
                       )}
                       <div className="pos-total-row">
-                        <span>Available Stock</span>
-                        <span>{maxStock} unit(s)</span>
+                        <span>{t("storefront:availableStock")}</span>
+                        <span>{t("storefront:unitsAvailable", { count: maxStock })}</span>
                       </div>
                     </div>
                   )}
 
                   {maxStock > 0 && (
                     <div className="btn-row" style={{ alignItems: "center" }}>
-                      <label htmlFor="detail-qty">Quantity:</label>
+                      <label htmlFor="detail-qty">{t("storefront:quantityLabel")}</label>
                       <input
                         id="detail-qty"
                         type="number"
@@ -732,7 +731,7 @@ export default function StorefrontHome({ navigate }) {
                           setDetailProduct(null);
                         }}
                       >
-                        Add {detailQty} to Cart
+                        {t("storefront:addQtyToCart", { qty: detailQty })}
                       </button>
                     </div>
                   )}
@@ -762,15 +761,15 @@ export default function StorefrontHome({ navigate }) {
         <footer className="panel" style={{ margin: "1.5rem auto 1rem", maxWidth: 1200, fontSize: "0.88rem" }}>
           <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
             <div>
-              <strong>{storeSettings.business_name || "Sri Sai Balaji Kirana & General Stores"}</strong>
+              <strong>{storeSettings.business_name || t("common:storeName")}</strong>
               <div className="muted-text">
                 {storeSettings.address || "Medak, Telangana"} – {storeSettings.postal_code || "502110"}
               </div>
-              {storeSettings.contact_phone && <div>Phone: {storeSettings.contact_phone}</div>}
-              {storeSettings.support_email && <div>Email: {storeSettings.support_email}</div>}
+              {storeSettings.contact_phone && <div>{t("common:phone")}: {storeSettings.contact_phone}</div>}
+              {storeSettings.support_email && <div>{t("common:email")}: {storeSettings.support_email}</div>}
             </div>
             <div>
-              <strong>Fulfillment &amp; Delivery</strong>
+              <strong>{t("storefront:fulfillmentDelivery")}</strong>
               <div className="muted-text">{storeSettings.delivery_timing_notice}</div>
               {storeSettings.delivery_info_notice && (
                 <div className="muted-text">{storeSettings.delivery_info_notice}</div>
@@ -778,27 +777,27 @@ export default function StorefrontHome({ navigate }) {
             </div>
             {storeSettings.hours_configured && storeSettings.operating_hours && (
               <div>
-                <strong>Store Hours ({storeSettings.timezone || "Asia/Kolkata"})</strong>
+                <strong>{t("storefront:storeHours", { tz: storeSettings.timezone || "Asia/Kolkata" })}</strong>
                 <div className="muted-text">
                   {Object.entries(storeSettings.operating_hours)
                     .filter(([, h]) => h && h.is_open)
                     .map(([day, h]) => `${day.slice(0, 3)}: ${h.open}–${h.close}`)
-                    .join(" · ") || "See store for hours"}
+                    .join(" · ") || t("storefront:seeStoreHours")}
                 </div>
               </div>
             )}
             <div>
-              <strong>Quick Links &amp; Policies</strong>
+              <strong>{t("storefront:quickLinks")}</strong>
               <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap", marginTop: "0.35rem" }}>
                 {[
-                  ["/about", "About Us"],
-                  ["/contact", "Contact Us"],
-                  ["/faq", "FAQ"],
-                  ["/delivery-policy", "Delivery Policy"],
-                  ["/return-policy", "Return Policy"],
-                  ["/cancellation-policy", "Cancellation Policy"],
-                  ["/privacy-policy", "Privacy Policy"],
-                  ["/terms", "Terms"],
+                  ["/about", t("storefront:aboutUs")],
+                  ["/contact", t("storefront:contactUs")],
+                  ["/faq", t("storefront:faq")],
+                  ["/delivery-policy", t("storefront:deliveryPolicy")],
+                  ["/return-policy", t("storefront:returnPolicy")],
+                  ["/cancellation-policy", t("storefront:cancellationPolicy")],
+                  ["/privacy-policy", t("storefront:privacyPolicy")],
+                  ["/terms", t("storefront:terms")],
                 ].map(([path, label]) => (
                   <button
                     key={path}

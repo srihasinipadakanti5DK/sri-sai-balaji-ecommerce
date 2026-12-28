@@ -9,6 +9,7 @@ import LoginPage from "./components/LoginPage";
 import PublicWebsitePage from "./components/PublicWebsitePage";
 import StorefrontHome from "./components/StorefrontHome";
 import { AuthProvider } from "./context/AuthContext";
+import { LanguageProvider } from "./i18n/LanguageContext";
 
 function AppRouter() {
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname || "/");
@@ -82,8 +83,10 @@ function AppRouter() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppRouter />
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <AppRouter />
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-
-function formatCurrency(val) {
-  return `₹${Number(val || 0).toFixed(2)}`;
-}
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 export default function CustomerAccountPage({ navigate }) {
   const { user, logout, refreshUser } = useAuth();
+  const { language, setLanguage, t, formatCurrency } = useLanguage();
   const [tab, setTab] = useState("profile");
-  const [profileForm, setProfileForm] = useState({ name: "", phone: "" });
+  const [profileForm, setProfileForm] = useState({ name: "", phone: "", preferred_language: language });
   const [addresses, setAddresses] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loyalty, setLoyalty] = useState({ balance: 0, ledger: [] });
@@ -46,7 +45,11 @@ export default function CustomerAccountPage({ navigate }) {
         apiRequest("/api/discounts/available"),
       ]);
       const me = meRes.user || user;
-      setProfileForm({ name: me.name || "", phone: me.phone || "" });
+      setProfileForm({
+        name: me.name || "",
+        phone: me.phone || "",
+        preferred_language: me.preferred_language || "te-IN",
+      });
       setAddresses(addrRes.addresses || []);
       setOrders(ordRes.orders || []);
       setLoyalty({ balance: loyRes.balance || 0, ledger: loyRes.ledger || [] });
@@ -68,12 +71,19 @@ export default function CustomerAccountPage({ navigate }) {
     setError("");
     setSuccess("");
     try {
-      await apiRequest("/api/users/me", {
+      await apiRequest("/api/users/me/profile", {
         method: "PUT",
-        body: { name: profileForm.name.trim(), phone: profileForm.phone.trim() || null },
+        body: {
+          name: profileForm.name.trim(),
+          phone: profileForm.phone.trim() || null,
+          preferred_language: profileForm.preferred_language || language,
+        },
       });
+      if (profileForm.preferred_language) {
+        setLanguage(profileForm.preferred_language);
+      }
       await refreshUser();
-      setSuccess("Profile updated successfully.");
+      setSuccess(t("orders_account.profileTitle"));
     } catch (err) {
       setError(err.message || "Could not update profile.");
     }
@@ -161,6 +171,7 @@ export default function CustomerAccountPage({ navigate }) {
           </div>
         </div>
         <div className="store-actions">
+          <LanguageSwitcher />
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>Storefront</button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/orders")}>My Orders</button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/notifications")}>Notifications</button>
@@ -199,14 +210,14 @@ export default function CustomerAccountPage({ navigate }) {
           <p className="muted-text">Loading account...</p>
         ) : tab === "profile" ? (
           <section className="panel">
-            <h1 style={{ marginTop: 0, fontSize: "1.3rem" }}>My Profile</h1>
+            <h1 style={{ marginTop: 0, fontSize: "1.3rem" }}>{t("orders_account:profileTitle")}</h1>
             <form onSubmit={handleSaveProfile} style={{ display: "grid", gap: "0.75rem", maxWidth: 460 }}>
               <label>
-                Email
+                {t("common:email")}
                 <input type="email" value={user.email} disabled style={{ width: "100%" }} />
               </label>
               <label>
-                Full Name
+                {t("orders_account:fullName")}
                 <input
                   type="text"
                   value={profileForm.name}
@@ -217,7 +228,7 @@ export default function CustomerAccountPage({ navigate }) {
                 />
               </label>
               <label>
-                Phone Number
+                {t("orders_account:phoneNumber")}
                 <input
                   type="tel"
                   value={profileForm.phone}
@@ -226,8 +237,19 @@ export default function CustomerAccountPage({ navigate }) {
                   style={{ width: "100%" }}
                 />
               </label>
+              <label>
+                {t("orders_account:preferredLanguage")}
+                <select
+                  value={profileForm.preferred_language || "te-IN"}
+                  onChange={(e) => setProfileForm({ ...profileForm, preferred_language: e.target.value })}
+                  style={{ width: "100%" }}
+                >
+                  <option value="te-IN">{t("orders_account:languageOptionTe")}</option>
+                  <option value="en-IN">{t("orders_account:languageOptionEn")}</option>
+                </select>
+              </label>
               <div>
-                <button type="submit" className="btn btn-primary btn-sm">Save Profile</button>
+                <button type="submit" className="btn btn-primary btn-sm">{t("orders_account:saveProfile")}</button>
               </div>
             </form>
           </section>

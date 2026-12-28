@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 function formatDate(val) {
   if (!val) return "";
@@ -16,6 +18,7 @@ function formatDate(val) {
 
 export default function CustomerNotificationsPage({ navigate }) {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -122,19 +125,20 @@ export default function CustomerNotificationsPage({ navigate }) {
           <div className="store-brand" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
             <div className="brand-badge" aria-hidden="true">SB</div>
             <div>
-              <strong>Sri Sai Balaji Kirana &amp; General Stores</strong>
-              <span className="store-sub">Medak, Telangana – 502110</span>
+              <strong>{t("common:storeName")}</strong>
+              <span className="store-sub">{t("common:storeLocation")}</span>
             </div>
           </div>
           <div className="store-actions">
+            <LanguageSwitcher />
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>
-              Back to Store
+              {t("orders_account:backToStore")}
             </button>
           </div>
         </header>
         <main className="store-main">
           <section className="panel" style={{ maxWidth: 520, margin: "2rem auto", textAlign: "center" }}>
-            <h2>Sign in to view your notifications</h2>
+            <h2>{t("orders_account:signInNotifications")}</h2>
             <p className="muted-text">
               Track your order updates, payment confirmations, loyalty rewards, and store announcements.
             </p>
@@ -143,7 +147,7 @@ export default function CustomerNotificationsPage({ navigate }) {
               className="btn btn-primary"
               onClick={() => navigate("/login", { redirectTo: "/notifications" })}
             >
-              Sign In
+              {t("common:login")}
             </button>
           </section>
         </main>
@@ -157,21 +161,22 @@ export default function CustomerNotificationsPage({ navigate }) {
         <div className="store-brand" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
           <div className="brand-badge" aria-hidden="true">SB</div>
           <div>
-            <strong>Sri Sai Balaji Kirana &amp; General Stores</strong>
-            <span className="store-sub">Medak, Telangana – 502110</span>
+            <strong>{t("common:storeName")}</strong>
+            <span className="store-sub">{t("common:storeLocation")}</span>
           </div>
         </div>
 
         <div className="store-actions">
+          <LanguageSwitcher />
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>
-            Storefront
+            {t("orders_account:storefront")}
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/orders")}>
-            My Orders
+            {t("common:myOrders")}
           </button>
           <span className="user-pill">{user.name}</span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>
-            Logout
+            {t("common:logout")}
           </button>
         </div>
       </header>
@@ -181,7 +186,7 @@ export default function CustomerNotificationsPage({ navigate }) {
           <div className="panel-header" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "0.75rem" }}>
             <div>
               <h1 style={{ margin: 0, fontSize: "1.35rem" }}>
-                Notifications {unreadCount > 0 ? `(${unreadCount} unread)` : ""}
+                {t("orders_account:notificationsTitle")} {unreadCount > 0 ? `(${unreadCount})` : ""}
               </h1>
               <p className="muted-text" style={{ margin: "0.25rem 0 0" }}>
                 Order status, payment verification, delivery timing, and loyalty updates from Sri Sai Balaji.
@@ -193,7 +198,7 @@ export default function CustomerNotificationsPage({ navigate }) {
                 className={`btn btn-sm ${unreadOnly ? "btn-primary" : "btn-secondary"}`}
                 onClick={() => setUnreadOnly((v) => !v)}
               >
-                {unreadOnly ? "Showing Unread Only" : "Show Unread Only"}
+                {unreadOnly ? t("orders_account:showingUnreadOnly") : t("orders_account:showUnreadOnly")}
               </button>
               <button
                 type="button"
@@ -201,7 +206,7 @@ export default function CustomerNotificationsPage({ navigate }) {
                 onClick={handleMarkAllRead}
                 disabled={unreadCount === 0}
               >
-                Mark All Read
+                {t("orders_account:markAllRead")}
               </button>
             </div>
           </div>
@@ -210,11 +215,11 @@ export default function CustomerNotificationsPage({ navigate }) {
           {success && <div className="alert-banner alert-success" role="status">{success}</div>}
 
           {loading ? (
-            <p className="muted-text">Loading notifications...</p>
+            <p className="muted-text">{t("common:loading")}</p>
           ) : notifications.length === 0 ? (
             <div style={{ padding: "1.5rem 0", textAlign: "center" }}>
               <p className="muted-text">
-                {unreadOnly ? "You have no unread notifications." : "No notifications yet."}
+                {t("orders_account:noNotifications")}
               </p>
             </div>
           ) : (
@@ -251,7 +256,7 @@ export default function CustomerNotificationsPage({ navigate }) {
                         className="btn btn-primary btn-sm"
                         onClick={() => handleMarkRead(n, true)}
                       >
-                        View Details
+                        {t("orders_account:viewDetails")}
                       </button>
                     )}
                     {!n.is_read && (
@@ -260,7 +265,7 @@ export default function CustomerNotificationsPage({ navigate }) {
                         className="btn btn-secondary btn-sm"
                         onClick={() => handleMarkRead(n, false)}
                       >
-                        Mark as Read
+                        {t("orders_account:markAsRead")}
                       </button>
                     )}
                   </div>
@@ -272,7 +277,7 @@ export default function CustomerNotificationsPage({ navigate }) {
 
         {prefs && (
           <section className="panel" style={{ gridColumn: "1 / -1" }}>
-            <h2 style={{ marginTop: 0, fontSize: "1.15rem" }}>Notification Preferences</h2>
+            <h2 style={{ marginTop: 0, fontSize: "1.15rem" }}>{t("orders_account:notificationPrefs")}</h2>
             {policyNote && (
               <p className="muted-text" style={{ fontSize: "0.88rem", marginBottom: "0.75rem" }}>
                 {policyNote}
@@ -323,7 +328,7 @@ export default function CustomerNotificationsPage({ navigate }) {
               </label>
               <div>
                 <button type="submit" className="btn btn-primary btn-sm" disabled={savingPrefs}>
-                  {savingPrefs ? "Saving..." : "Save Preferences"}
+                  {savingPrefs ? t("common:loading") : t("orders_account:savePreferences")}
                 </button>
               </div>
             </form>

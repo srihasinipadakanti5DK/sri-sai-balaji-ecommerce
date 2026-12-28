@@ -1,89 +1,56 @@
-# Sri Sai Balaji Kirana and General Stores — Full-Stack E-Commerce Platform
+# Sri Sai Balaji Kirana and General Stores — ShopEase (Academic Demo)
 
-Full-stack e-commerce, store operations, and physical counter POS application for **Sri Sai Balaji Kirana and General Stores** (Medak, Telangana – 502110), internally codenamed **ShopEase**.
+Bilingual (**Telugu `te-IN` primary** & **English `en-IN` secondary**) full-stack e-commerce, store operations, and physical counter POS application for **Sri Sai Balaji Kirana and General Stores** (Medak, Telangana – 502110), internally codenamed **ShopEase**.
 
-## Project Overview
+> **Academic Demonstration Disclaimer:** This project is deployed exclusively for **academic submission, portfolio presentation, and professor/recruiter evaluation**. All products, customers, orders, and payments are **simulated**. No actual purchases, Razorpay charges, external notifications, or deliveries are processed.
 
-This platform unifies online grocery and general-store shopping with in-store physical counter billing on top of a shared inventory and order backend:
+- **Live Demo URL:** *(Pending Phase 11 Deployment)*
 
-- **Online Storefront:** Customer browsing, variant selection, delivery-area serviceability checks, cart & checkout, COD and Razorpay online payments, order tracking, invoices, and support.
-- **Physical Store Operations:** Counter billing POS with shared online/offline stock deduction, role-based staff access, inventory movements, discounts, loyalty rewards, reports, and printable receipts.
+---
 
 ## Technology Stack
 
-- **Frontend:** React, Vite (`frontend/`)
-- **Backend:** FastAPI, Python (`backend/`)
-- **Development / Staging Database:** SQLite
-- **Production Database Preparation:** PostgreSQL compatibility layer (`backend/db_adapter.py`), DDL & reference seeds (`backend/postgresql/`), and SQLite-to-PostgreSQL migration & reconciliation tools
-- **Payments:** Razorpay test-mode integration (with Cash on Delivery and POS CASH/UPI/CARD support)
-- **Version Control:** Git & private GitHub repository
+- **Frontend:** React 19, Vite (`frontend/`), custom i18n (`332` keys/locale across `8` namespaces, `te-IN` default + `en-IN` fallback)
+- **Backend:** FastAPI, Python 3.14 (`backend/`), `fpdf2` + `uharfbuzz` + SIL-OFL Noto Sans / Noto Sans Telugu PDF generation
+- **Database:** Dual SQLite / PostgreSQL adapter (`backend/db_adapter.py`, `psycopg==3.3.11`, `psycopg_pool==3.3.4`, `48`-table PostgreSQL schema in `backend/postgresql/`)
+- **Target Zero-Cost Hosting:** Vercel Hobby (Frontend) + Render Free Web Service (Backend) + Neon Free PostgreSQL (Database)
 
-## Main Features
+---
 
-- **Customer Storefront:** Responsive storefront, category navigation, search, and featured catalog
-- **Product Catalogue & Variants:** Multi-variant grocery SKUs (unit, MRP, selling price, variant stock)
-- **Shopping Cart & Checkout:** Persistent cart, saved addresses, area-wise delivery charges, free-delivery thresholds
-- **Home Delivery & Store Pickup:** Dedicated workflows and status transitions for delivery vs. counter pickup
-- **Shared Inventory:** Real-time stock tracking across online orders and physical POS sales with restock, adjustment, and return audit logs
-- **POS Counter Billing:** Fast physical-store checkout supporting CASH, UPI, and CARD payments
-- **Online Order Management:** Order confirmation, packing, dispatch/pickup readiness, delivery notes, and cancellations
-- **Role-Based Staff Permissions (RBAC):** Owner, Manager, Inventory Staff, Order Staff, POS Cashier, and Support Staff roles with granular permissions
-- **Discounts & Loyalty Rewards:** Product/variant/bill discounts and loyalty point earning/redemption
-- **Payment & Refund Workflows:** Razorpay order creation, HMAC signature verification, webhooks, COD collection tracking, and admin refunds
-- **Invoices & Receipts:** Printable/PDF GST-ready customer invoices, payment receipts, refund receipts, and POS receipts
-- **Customer Support & Notifications:** Customer support tickets, order status notifications, outbox tracking, and templates
-- **Business Reports:** Channel-wise sales, revenue, payment breakdown, and inventory/order reporting
+## Key Features
 
-## Repository Structure
+- **Bilingual Storefront & Admin (`te-IN` / `en-IN`):** Instant language switching without losing cart or checkout state, Telugu Unicode NFC search, and Telugu `*_te` editing workflows for products, categories, delivery areas, CMS pages, and FAQs.
+- **Customer Workflows:** Registration, login, cart & checkout drawer, Home Delivery (Medak serviceability) & Store Pickup, simulated COD checkout, order tracking, support tickets, and downloadable Telugu/English PDF invoices & receipts.
+- **Physical Store POS & Shared Inventory:** Counter billing (`CASH`, `UPI`, `CARD`) with real-time shared stock deduction and immutable `stock_movements`.
+- **RBAC & Security:** Role-based staff permissions, rate limiting, CORS & TrustedHost enforcement, and `SHOPEASE_DEMO_MODE=true` guards blocking live Razorpay and external email/WhatsApp delivery.
 
-```text
-ShopEase/
-├── backend/
-│   ├── main.py                  # FastAPI application and endpoints
-│   ├── database.py              # Schema initialization & query helpers
-│   ├── db_adapter.py            # Dual SQLite / PostgreSQL compatibility layer
-│   ├── notifications.py         # Notification triggers and outbox service
-│   ├── pdf_generator.py         # Invoice & receipt PDF generator
-│   ├── staging_setup.py         # Isolated staging fixture initializer
-│   ├── requirements.txt         # Backend Python dependencies
-│   ├── .env.example             # Non-secret environment variable template
-│   ├── postgresql/              # PostgreSQL schema, seed data & migration scripts
-│   ├── tests/                   # Automated unittest/TestClient suites
-│   └── docs/                    # Phase completion, QA, audit, and recovery reports
-├── frontend/
-│   ├── src/                     # React components, context, API client, and styles
-│   ├── public/                  # Static public assets
-│   ├── package.json             # Frontend scripts and dependencies
-│   └── vite.config.js           # Vite build configuration
-├── .gitignore
-└── README.md
-```
+---
 
-## Local Development Setup
+## Local Setup & Synthetic Demo Data
 
-> **Security Note:** Never commit `backend/.env`, real Razorpay keys, JWT secrets, or `.db` database files. Use `backend/.env.example` as a template with your own local staging/test values.
+> **Security Note:** Never commit `.env` files, database files (`*.db`), or credentials.
 
-### 1. Backend Setup (Staging Mode)
+### 1. Initialize Isolated Synthetic Demo Database (SQLite)
 
 ```powershell
 cd backend
-.\.venv\Scripts\Activate.ps1
-# Copy .env.example to .env and configure local staging/test values (never use live credentials locally)
-copy .env.example .env
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:SHOPEASE_ENV = "test"
+$env:SHOPEASE_DB_ENGINE = "sqlite"
+$env:SHOPEASE_DB_PATH = "$env:TEMP\shopease_demo.db"
+.\.venv\Scripts\python.exe seed_demo_data.py --confirm-demo --generate-local-passwords
 ```
 
-Initialize an isolated staging database and start the FastAPI server on `127.0.0.1:8001`:
+### 2. Run Backend (`SHOPEASE_DEMO_MODE=true`)
 
 ```powershell
-$env:PYTHONPATH = "C:\Users\sudha\ShopEase\backend"
-$env:SHOPEASE_ENV = "staging"
-$env:SHOPEASE_DB_PATH = "C:\Users\sudha\ShopEase\backend\staging_shopease.db"
+$env:SHOPEASE_DEMO_MODE = "true"
 $env:SHOPEASE_CORS_ORIGINS = "http://localhost:5174"
 $env:RAZORPAY_MODE = "test"
 .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
-### 2. Frontend Setup
+### 3. Run Frontend
 
 ```powershell
 cd frontend
@@ -92,19 +59,18 @@ $env:VITE_API_BASE_URL = "http://127.0.0.1:8001"
 npm run dev -- --host localhost --port 5174
 ```
 
-Open `http://localhost:5174` in your browser.
+---
 
-### 3. Running Automated Tests
+## Free Cloud Deployment Architecture (Phase 11)
 
-Tests run against isolated temporary SQLite databases (and skip live PostgreSQL checks unless a disposable test target is configured):
+- **Database (Neon Free PostgreSQL):** Create database `shopease_academic_demo`, then run `backend/seed_demo_data.py --confirm-demo` with `SHOPEASE_DB_ENGINE=postgresql`, `DATABASE_URL`, and env-provided demo passwords.
+- **Backend (Render Free Web Service):** Root `backend`, build `pip install -r requirements.txt`, start `uvicorn main:app --host 0.0.0.0 --port $PORT`, with `SHOPEASE_ENV=production`, `SHOPEASE_DEMO_MODE=true`, `SHOPEASE_DB_ENGINE=postgresql`, `DATABASE_URL`, `SHOPEASE_SECRET_KEY`, `SHOPEASE_ALLOWED_HOSTS`, `SHOPEASE_CORS_ORIGINS`, `RAZORPAY_MODE=test`.
+- **Frontend (Vercel Hobby):** Root `frontend`, framework `Vite`, build `npm run build`, output `dist`, SPA rewrites in `frontend/vercel.json`, and `VITE_API_BASE_URL=<backend-https-url>`.
 
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m unittest discover -s tests
-```
+---
 
-## Project Status
+## Known Limitations
 
-- **Current Status:** Active development / staging recovery complete; **production deployment is NOT complete**.
-- **Databases:** Local SQLite development/staging databases are excluded from version control. PostgreSQL migration scripts (`backend/postgresql/`) have been prepared and validated offline, while live PostgreSQL execution and production deployment remain pending.
-- **Payments:** Razorpay integration is configured for **TEST MODE** verification only; end-to-end live Razorpay checkout and webhook verification against the public production deployment have not yet been completed.
+- Free-tier Render services spin down after inactivity (cold-start delay on first request).
+- Ephemeral container filesystems do not persist local uploaded images across restarts; bundled/URL assets and on-demand PDFs are used.
+- Payments, refunds, and external SMS/Email/WhatsApp notifications are intentionally disabled in `SHOPEASE_DEMO_MODE=true`.

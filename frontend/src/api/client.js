@@ -73,6 +73,12 @@ export class ApiError extends Error {
 
 export async function apiRequest(path, { method = "GET", body = null, auth = true } = {}) {
   const headers = {};
+  try {
+    const lang = localStorage.getItem("shopease_language");
+    headers["X-Language"] = lang === "en-IN" ? "en-IN" : "te-IN";
+  } catch {
+    headers["X-Language"] = "te-IN";
+  }
   if (body !== null) {
     headers["Content-Type"] = "application/json";
   }
@@ -118,6 +124,12 @@ export async function apiRequest(path, { method = "GET", body = null, auth = tru
 export async function downloadAuthenticatedPdf(path, fallbackFilename = "document.pdf") {
   const token = getStoredToken();
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  try {
+    const lang = localStorage.getItem("shopease_language");
+    headers["X-Language"] = lang === "en-IN" ? "en-IN" : "te-IN";
+  } catch {
+    headers["X-Language"] = "te-IN";
+  }
   const response = await fetch(`${API_BASE_URL}${path}`, { method: "GET", headers });
   if (!response.ok) {
     let detail = `Failed to download PDF (${response.status})`;

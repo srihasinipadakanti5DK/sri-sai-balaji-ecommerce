@@ -1,0 +1,18 @@
+{
+  "print": "Print",
+  "downloadPdf": "Download PDF",
+  "closePreview": "Close",
+  "taxInvoice": "Tax Invoice",
+  "paymentReceipt": "Payment Receipt",
+  "posReceipt": "Counter Sale Receipt",
+  "item": "Item",
+  "variant": "Variant",
+  "qty": "Qty",
+  "rate": "Rate",
+  "amount": "Amount",
+  "subtotal": "Subtotal",
+  "discount": "Discount",
+  "deliveryCharge": "Delivery Charge",
+  "grandTotal": "Grand Total",
+  "printSavePdf": "Print / Save PDF"
+}

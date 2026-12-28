@@ -145,6 +145,8 @@ def get_provider_status() -> Dict[str, Any]:
 
 
 def _send_email(recipient: str, subject: str, body: str, payload: Dict[str, Any]) -> Tuple[bool, Optional[str], Optional[str]]:
+    if os.getenv("SHOPEASE_DEMO_MODE", "").strip().lower() in ("1", "true", "yes"):
+        return False, None, "External notification delivery disabled in academic demonstration mode"
     host = (os.getenv("SMTP_HOST") or "").strip()
     from_email = (os.getenv("SMTP_FROM_EMAIL") or "").strip()
     if not host or not from_email:
@@ -200,6 +202,8 @@ def _send_sms(recipient: str, subject: str, body: str, payload: Dict[str, Any]) 
 
 
 def _send_whatsapp(recipient: str, subject: str, body: str, payload: Dict[str, Any]) -> Tuple[bool, Optional[str], Optional[str]]:
+    if os.getenv("SHOPEASE_DEMO_MODE", "").strip().lower() in ("1", "true", "yes"):
+        return False, None, "External notification delivery disabled in academic demonstration mode"
     api_url = (os.getenv("WHATSAPP_API_URL") or "").strip()
     token = (os.getenv("WHATSAPP_ACCESS_TOKEN") or "").strip()
     phone_id = (os.getenv("WHATSAPP_PHONE_NUMBER_ID") or "").strip()
@@ -287,7 +291,10 @@ def enqueue_notification(
         if not own_conn:
             db.execute(f"SAVEPOINT {sp_name}")
 
-        user_row = db.execute("SELECT id, name, email, phone, is_active FROM users WHERE id=?", (user_id,)).fetchone()
+        user_row = db.execute(
+            "SELECT id, name, email, phone, is_active, COALESCE(preferred_language, 'te-IN') AS preferred_language FROM users WHERE id=?",
+            (user_id,),
+        ).fetchone()
         if user_row is None or not user_row["is_active"]:
             if not own_conn:
                 db.execute(f"RELEASE SAVEPOINT {sp_name}")
@@ -304,10 +311,19 @@ def enqueue_notification(
         final_title = title
         final_message = message
         if template_key:
-            tpl = db.execute(
-                "SELECT subject, body, is_active FROM notification_templates WHERE template_key=? AND channel='in_app'",
-                (template_key,)
-            ).fetchone()
+            user_lang = str(user_row["preferred_language"] or "te-IN")
+            tpl = None
+            if user_lang == "te-IN":
+                tpl = db.execute(
+                    "SELECT subject, body, is_active FROM notification_template_translations "
+                    "WHERE template_key=? AND channel='in_app' AND language='te-IN'",
+                    (template_key,),
+                ).fetchone()
+            if tpl is None:
+                tpl = db.execute(
+                    "SELECT subject, body, is_active FROM notification_templates WHERE template_key=? AND channel='in_app'",
+                    (template_key,)
+                ).fetchone()
             if tpl is not None:
                 if not tpl["is_active"]:
                     if not own_conn:

@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
 import PrintableDocumentModal from "./PrintableDocumentModal";
-
-function formatCurrency(val) {
-  return `₹${Number(val || 0).toFixed(2)}`;
-}
 
 export default function AdminPaymentsPage() {
   const { hasPermission } = useAuth();
+  const { t, formatCurrency } = useLanguage();
   const [tab, setTab] = useState("payments");
   const [payments, setPayments] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -134,7 +132,7 @@ export default function AdminPaymentsPage() {
 
       {loading ? <p className="muted-text">Loading records...</p> : tab === "payments" ? (
         <section className="panel">
-          <h2 style={{ marginTop: 0 }}>Payment Transactions</h2>
+          <h2 style={{ marginTop: 0 }}>{t("admin:paymentsTitle")}</h2>
           <div className="table-wrap">
             <table className="data-table">
               <thead><tr><th>ID</th><th>Order ID</th><th>Provider</th><th>Amount</th><th>Status</th><th>Gateway ID</th><th>Created</th></tr></thead>

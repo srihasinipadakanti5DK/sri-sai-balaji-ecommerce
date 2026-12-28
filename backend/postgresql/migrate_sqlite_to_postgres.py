@@ -48,6 +48,7 @@ TABLE_MIGRATION_ORDER: Tuple[str, ...] = (
     "notification_announcements",
     "notifications",
     "notification_preferences",
+    "notification_template_translations",
     "rbac_audit_logs",
     "role_permissions",
     "store_settings",

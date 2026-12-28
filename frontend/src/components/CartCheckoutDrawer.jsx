@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 import { startRazorpayPaymentForOrder } from "../utils/razorpay";
-
-function formatCurrency(amount) {
-  return `₹${Number(amount || 0).toFixed(2)}`;
-}
 
 function parseAddressSnapshot(raw) {
   if (!raw) return null;
@@ -26,6 +23,7 @@ export default function CartCheckoutDrawer({
   user,
   navigate,
 }) {
+  const { t, lv, formatCurrency } = useLanguage();
   const [busyId, setBusyId] = useState(null);
   const [cartError, setCartError] = useState("");
   const [addresses, setAddresses] = useState([]);
@@ -337,13 +335,13 @@ export default function CartCheckoutDrawer({
       className="store-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Shopping Cart and Checkout"
+      aria-label={t("cart_checkout:cartAndCheckout")}
     >
       <div className="store-drawer">
         <div className="drawer-head">
-          <h2>Your Cart &amp; Checkout</h2>
+          <h2>{t("cart_checkout:cartAndCheckout")}</h2>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
-            Close
+            {t("common:close")}
           </button>
         </div>
 
@@ -364,18 +362,18 @@ export default function CartCheckoutDrawer({
               <strong>
                 {placedOrder.payment_method === "RAZORPAY" &&
                 placedOrder.payment_status !== "paid"
-                  ? `Order Created (Payment ${placedOrder.payment_status})`
-                  : "Order Confirmed"}
+                  ? t("cart_checkout:orderCreatedPayment", { status: placedOrder.payment_status })
+                  : t("cart_checkout:orderConfirmed")}
               </strong>
               <span className="badge badge-ok">{placedOrder.order_number}</span>
             </div>
 
-            <div className="muted-text">Placed: {placedOrder.created_at}</div>
+            <div className="muted-text">{t("cart_checkout:placedAt", { date: placedOrder.created_at })}</div>
             <div>
-              <strong>Fulfillment:</strong>{" "}
+              <strong>{t("cart_checkout:fulfillment")}:</strong>{" "}
               {placedOrder.fulfillment_type === "store_pickup"
-                ? "Store Pickup — Sri Sai Balaji Kirana & General Stores, Medak, Telangana 502110"
-                : "Home Delivery"}
+                ? t("cart_checkout:pickupAddress")
+                : t("cart_checkout:homeDelivery")}
             </div>
             {placedOrder.fulfillment_type !== "store_pickup" && confirmedAddress && (
               <div className="muted-text">
@@ -399,19 +397,19 @@ export default function CartCheckoutDrawer({
 
             <div className="pos-totals-box">
               <div className="pos-total-row">
-                <span>Subtotal</span>
+                <span>{t("cart_checkout:subtotal")}</span>
                 <span>{formatCurrency(placedOrder.subtotal)}</span>
               </div>
               <div className="pos-total-row">
-                <span>Delivery Charge</span>
+                <span>{t("common:deliveryCharge")}</span>
                 <span>
                   {Number(placedOrder.delivery_charge) === 0
-                    ? "Free"
+                    ? t("common:freeDelivery")
                     : formatCurrency(placedOrder.delivery_charge)}
                 </span>
               </div>
               <div className="pos-total-row pos-grand-total">
-                <span>Total Amount</span>
+                <span>{t("cart_checkout:payableTotal")}</span>
                 <strong>{formatCurrency(placedOrder.total)}</strong>
               </div>
             </div>
@@ -454,14 +452,14 @@ export default function CartCheckoutDrawer({
                 if (onOpenMyOrders) onOpenMyOrders();
               }}
             >
-              View in My Orders
+              {t("cart_checkout:viewInMyOrders")}
             </button>
           </div>
         )}
 
         {!user ? (
           <div className="empty-state">
-            <p>Please sign in or create a customer account to manage your cart and place orders.</p>
+            <p>{t("cart_checkout:signInForCart")}</p>
             <button
               type="button"
               className="btn btn-primary"
@@ -470,13 +468,13 @@ export default function CartCheckoutDrawer({
                 navigate("/login", { redirectTo: "/" });
               }}
             >
-              Sign In / Register
+              {t("common:signInRegister")}
             </button>
           </div>
         ) : items.length === 0 ? (
           !placedOrder && (
             <div className="empty-state">
-              Your shopping cart is empty. Add groceries from the store catalog to begin.
+              {t("cart_checkout:emptyCart")}
             </div>
           )
         ) : (
@@ -486,12 +484,12 @@ export default function CartCheckoutDrawer({
                 <div key={item.cart_item_id} className="cart-item-card">
                   <div className="cart-item-top">
                     <div>
-                      <strong>{item.name}</strong>
+                      <strong>{lv(item, "name")}</strong>
                       <div className="muted-text">
                         {item.variant_name || "Standard"} · {item.unit || "unit"} ·{" "}
-                        {formatCurrency(item.price)} each
+                        {formatCurrency(item.price)} {t("cart_checkout:each")}
                       </div>
-                      <div className="muted-text">Available stock: {item.stock}</div>
+                      <div className="muted-text">{t("cart_checkout:availableStock", { count: item.stock })}</div>
                     </div>
                     <strong>{formatCurrency(item.line_total)}</strong>
                   </div>
@@ -503,7 +501,7 @@ export default function CartCheckoutDrawer({
                         className="btn btn-secondary btn-sm"
                         disabled={item.quantity <= 1 || busyId === item.cart_item_id}
                         onClick={() => handleUpdateQty(item.cart_item_id, item.quantity - 1)}
-                        aria-label={`Decrease quantity for ${item.name}`}
+                        aria-label={`Decrease quantity for ${lv(item, "name")}`}
                       >
                         −
                       </button>
@@ -513,7 +511,7 @@ export default function CartCheckoutDrawer({
                         className="btn btn-secondary btn-sm"
                         disabled={item.quantity >= item.stock || busyId === item.cart_item_id}
                         onClick={() => handleUpdateQty(item.cart_item_id, item.quantity + 1)}
-                        aria-label={`Increase quantity for ${item.name}`}
+                        aria-label={`Increase quantity for ${lv(item, "name")}`}
                       >
                         +
                       </button>
@@ -524,7 +522,7 @@ export default function CartCheckoutDrawer({
                       disabled={busyId === item.cart_item_id}
                       onClick={() => handleRemoveItem(item.cart_item_id)}
                     >
-                      Remove
+                      {t("cart_checkout:remove")}
                     </button>
                   </div>
                 </div>
@@ -532,22 +530,22 @@ export default function CartCheckoutDrawer({
             </div>
 
             <form onSubmit={handleCheckout} className="checkout-box">
-              <h3>Fulfillment &amp; Checkout</h3>
+              <h3>{t("cart_checkout:fulfillmentAndCheckout")}</h3>
 
               {storeSettings && storeSettings.allow_new_orders === false && (
                 <div className="alert-banner alert-error" role="alert">
-                  The store is temporarily not accepting new online orders.
+                  {t("cart_checkout:storePausedOrders")}
                 </div>
               )}
 
-              <div className="tab-bar" role="group" aria-label="Fulfillment type">
+              <div className="tab-bar" role="group" aria-label={t("cart_checkout:fulfillmentMethod")}>
                 {(!storeSettings || storeSettings.home_delivery_enabled !== false) && (
                   <button
                     type="button"
                     className={`tab-btn ${fulfillmentType === "home_delivery" ? "is-active" : ""}`}
                     onClick={() => setFulfillmentType("home_delivery")}
                   >
-                    Home Delivery
+                    {t("cart_checkout:homeDelivery")}
                   </button>
                 )}
                 {(!storeSettings || storeSettings.store_pickup_enabled !== false) && (
@@ -556,7 +554,7 @@ export default function CartCheckoutDrawer({
                     className={`tab-btn ${fulfillmentType === "store_pickup" ? "is-active" : ""}`}
                     onClick={() => setFulfillmentType("store_pickup")}
                   >
-                    Store Pickup
+                    {t("cart_checkout:storePickup")}
                   </button>
                 )}
               </div>
@@ -644,10 +642,10 @@ export default function CartCheckoutDrawer({
                         }
                       }}
                     >
-                      <option value="">Quick-fill Serviceable Area / Village...</option>
+                      <option value="">{t("cart_checkout:quickFillArea")}</option>
                       {serviceAreas.map((a) => (
                         <option key={a.id} value={a.id}>
-                          {a.area_name} ({a.postal_code}) — ₹{Number(a.delivery_charge).toFixed(2)}
+                          {lv(a, "area_name")} ({a.postal_code}) — {formatCurrency(a.delivery_charge)}
                         </option>
                       ))}
                     </select>
@@ -738,7 +736,7 @@ export default function CartCheckoutDrawer({
               )}
 
               <div className="form-group">
-                <label className="form-label">Payment Method</label>
+                <label className="form-label">{t("cart_checkout:paymentMethod")}</label>
                 <div className="pos-payment-methods">
                   {(!storeSettings || storeSettings.cod_enabled !== false) && (
                     <button
@@ -746,7 +744,7 @@ export default function CartCheckoutDrawer({
                       className={`pos-pay-btn ${paymentMethod === "COD" ? "is-selected" : ""}`}
                       onClick={() => setPaymentMethod("COD")}
                     >
-                      Cash on Delivery
+                      {t("cart_checkout:cod")}
                     </button>
                   )}
                   {(!storeSettings || storeSettings.razorpay_enabled !== false) && (
@@ -755,7 +753,7 @@ export default function CartCheckoutDrawer({
                       className={`pos-pay-btn ${paymentMethod === "RAZORPAY" ? "is-selected" : ""}`}
                       onClick={() => setPaymentMethod("RAZORPAY")}
                     >
-                      Razorpay Online
+                      {t("cart_checkout:onlinePayment")}
                     </button>
                   )}
                 </div>
@@ -767,25 +765,25 @@ export default function CartCheckoutDrawer({
               </div>
 
               <div className="form-group">
-                <label className="form-label">Offers &amp; Loyalty</label>
+                <label className="form-label">{t("cart_checkout:offersAndLoyalty")}</label>
                 <div className="pos-filters">
                   <select
                     className="form-control"
                     value={selectedDiscountId}
                     onChange={(e) => setSelectedDiscountId(e.target.value)}
-                    aria-label="Select eligible offer"
+                    aria-label={t("cart_checkout:offersAndLoyalty")}
                   >
-                    <option value="">No Offer Selected</option>
+                    <option value="">{t("cart_checkout:noOfferSelected")}</option>
                     {availableDiscounts.map((d) => (
                       <option key={d.id} value={d.id}>
-                        {d.name} ({d.discount_type === "percentage" ? `${d.discount_value}%` : `₹${d.discount_value}`})
+                        {d.name} ({d.discount_type === "percentage" ? `${d.discount_value}%` : formatCurrency(d.discount_value)})
                       </option>
                     ))}
                   </select>
                   <input
                     type="text"
                     className="form-control"
-                    placeholder="Promo code (optional)"
+                    placeholder={t("cart_checkout:promoCodePlaceholder")}
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value)}
                   />
@@ -797,7 +795,7 @@ export default function CartCheckoutDrawer({
                       min={0}
                       max={loyaltyInfo.balance}
                       className="form-control"
-                      placeholder={`Redeem points (avail: ${loyaltyInfo.balance})`}
+                      placeholder={`${t("cart_checkout:loyaltyPoints")} (${loyaltyInfo.balance})`}
                       value={redeemPoints}
                       onChange={(e) => setRedeemPoints(e.target.value)}
                     />
@@ -825,31 +823,31 @@ export default function CartCheckoutDrawer({
                     }
                   }}
                 >
-                  Apply Offer / Points
+                  {t("cart_checkout:applyOfferPoints")}
                 </button>
               </div>
 
               <div className="pos-totals-box">
                 <div className="pos-total-row">
-                  <span>Cart Subtotal</span>
+                  <span>{t("cart_checkout:subtotal")}</span>
                   <span>{formatCurrency(subtotal)}</span>
                 </div>
                 {Number(discountPreview.total_discount) > 0 && (
                   <div className="pos-total-row">
-                    <span>Discount / Loyalty</span>
+                    <span>{t("common:discount")}</span>
                     <strong>−{formatCurrency(discountPreview.total_discount)}</strong>
                   </div>
                 )}
                 {fulfillmentType !== "store_pickup" && (
                   <div className="pos-total-row">
-                    <span>Delivery Charge (Backend)</span>
+                    <span>{t("cart_checkout:deliveryChargeBackend")}</span>
                     <span>
-                      {backendDeliveryCharge === 0 ? "Free" : formatCurrency(backendDeliveryCharge)}
+                      {backendDeliveryCharge === 0 ? t("common:freeDelivery") : formatCurrency(backendDeliveryCharge)}
                     </span>
                   </div>
                 )}
                 <div className="pos-total-row pos-grand-total">
-                  <span>Payable Total</span>
+                  <span>{t("cart_checkout:payableTotal")}</span>
                   <strong>
                     {formatCurrency(
                       Math.max(0, estimatedTotal - Number(discountPreview.total_discount || 0))
@@ -857,7 +855,7 @@ export default function CartCheckoutDrawer({
                   </strong>
                 </div>
                 {loadingQuote ? (
-                  <div className="muted-text">Checking delivery availability...</div>
+                  <div className="muted-text">{t("cart_checkout:checkingDelivery")}</div>
                 ) : (
                   deliveryQuote?.message && (
                     <div
@@ -884,10 +882,10 @@ export default function CartCheckoutDrawer({
                 }
               >
                 {placingOrder
-                  ? "Placing Order..."
+                  ? t("cart_checkout:placingOrder")
                   : payingOrder
-                  ? "Waiting for Razorpay..."
-                  : `Place Order (${paymentMethod})`}
+                  ? t("cart_checkout:waitingRazorpay")
+                  : `${t("cart_checkout:placeOrder")} (${paymentMethod})`}
               </button>
             </form>
           </>

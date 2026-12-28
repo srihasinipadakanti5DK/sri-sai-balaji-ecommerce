@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 export default function LoginPage({ navigate, redirectTo = "/admin" }) {
   const { login, sessionMessage, clearSessionMessage } = useAuth();
+  const { t } = useLanguage();
   const [mode, setMode] = useState("login"); // "login" | "register"
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -49,11 +52,14 @@ export default function LoginPage({ navigate, redirectTo = "/admin" }) {
         <div className="auth-brand">
           <div className="brand-badge" aria-hidden="true">SB</div>
           <div>
-            <h1>Sri Sai Balaji Kirana &amp; General Stores</h1>
+            <h1>{t("common.storeName")}</h1>
             <p className="muted-text">
-              Medak, Telangana – 502110 · {mode === "register" ? "Customer Registration" : "Account Sign In"}
+              {t("common.storeLocation")} · {mode === "register" ? t("auth.createAccount") : t("auth.signIn")}
             </p>
           </div>
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "0.75rem" }}>
+          <LanguageSwitcher compact />
         </div>
 
         <div className="tab-bar" role="tablist" aria-label="Authentication mode">
@@ -67,7 +73,7 @@ export default function LoginPage({ navigate, redirectTo = "/admin" }) {
               setError("");
             }}
           >
-            Sign In
+            {t("auth.signIn")}
           </button>
           <button
             type="button"
@@ -79,7 +85,7 @@ export default function LoginPage({ navigate, redirectTo = "/admin" }) {
               setError("");
             }}
           >
-            Create Account
+            {t("auth.createAccount")}
           </button>
         </div>
 

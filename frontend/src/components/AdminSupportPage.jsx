@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const ALLOWED_TRANSITIONS = {
   open: ["in_progress", "waiting_for_customer", "resolved", "closed"],
@@ -10,6 +11,7 @@ const ALLOWED_TRANSITIONS = {
 };
 
 export default function AdminSupportPage() {
+  const { t } = useLanguage();
   const [tickets, setTickets] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -97,7 +99,7 @@ export default function AdminSupportPage() {
 
       <section className="panel">
         <div className="panel-header" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-          <h2 style={{ margin: 0, marginRight: "auto" }}>Customer Support Desk</h2>
+          <h2 style={{ margin: 0, marginRight: "auto" }}>{t("admin:supportDeskTitle")}</h2>
           <input
             type="text"
             placeholder="Search ticket #, subject, customer..."

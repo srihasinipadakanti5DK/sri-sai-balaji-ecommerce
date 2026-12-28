@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const PAGE_SIZE = 12;
 const MOVEMENT_PAGE_SIZE = 20;
@@ -28,6 +29,7 @@ function getStatusBadgeClass(status) {
 }
 
 export default function AdminInventoryPage() {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("overview");
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -432,7 +434,7 @@ export default function AdminInventoryPage() {
     <div className="overview-stack">
       <div className="page-toolbar">
         <div>
-          <h2 className="section-title">Shared Inventory Management</h2>
+          <h2 className="section-title">{t("admin:inventoryTitle")}</h2>
           <p className="muted-text">
             Authoritative variant stock shared across online orders and Sri Sai Balaji counter sales.
           </p>

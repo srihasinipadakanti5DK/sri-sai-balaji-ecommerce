@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest, downloadAuthenticatedPdf } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 import PrintableDocumentModal from "./PrintableDocumentModal";
 
 const PAGE_SIZE = 15;
@@ -51,10 +52,6 @@ function getPaymentStatusBadge(status) {
   return "badge badge-muted";
 }
 
-function formatCurrency(amount) {
-  return `₹${Number(amount || 0).toFixed(2)}`;
-}
-
 function parseAddressSnapshot(raw) {
   if (!raw) return null;
   if (typeof raw === "object") return raw;
@@ -76,6 +73,7 @@ function getTransitionLabel(nextStatus, fulfillmentType) {
 }
 
 export default function AdminOrdersPage() {
+  const { t, formatCurrency } = useLanguage();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -388,7 +386,7 @@ export default function AdminOrdersPage() {
       <div className="panel">
         <div className="panel-head">
           <div>
-            <h2>Online Orders</h2>
+            <h2>{t("admin:ordersTitle")}</h2>
             <p className="muted-text">
               Manage customer delivery &amp; pickup orders. Delivery timing is confirmed by the store after review.
             </p>

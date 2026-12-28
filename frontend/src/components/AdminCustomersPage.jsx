@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
-
-function formatCurrency(val) {
-  return `₹${Number(val || 0).toFixed(2)}`;
-}
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function AdminCustomersPage() {
+  const { t, formatCurrency } = useLanguage();
   const [customers, setCustomers] = useState([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -141,7 +139,7 @@ export default function AdminCustomersPage() {
 
       <section className="panel">
         <div className="panel-header" style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-          <h2 style={{ margin: 0, marginRight: "auto" }}>Registered Customers ({total})</h2>
+          <h2 style={{ margin: 0, marginRight: "auto" }}>{t("admin:customersTitle", { count: total })}</h2>
           <input
             type="text"
             placeholder="Search ID, name, email, phone..."

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../i18n/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 const CATEGORIES = [
   ["order_issue", "Order issue"],
@@ -17,6 +19,7 @@ const CATEGORIES = [
 
 export default function CustomerSupportPage({ navigate }) {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
   const [tickets, setTickets] = useState([]);
   const [orders, setOrders] = useState([]);
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -128,17 +131,20 @@ export default function CustomerSupportPage({ navigate }) {
           <div className="store-brand" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
             <div className="brand-badge" aria-hidden="true">SB</div>
             <div>
-              <strong>Sri Sai Balaji Kirana &amp; General Stores</strong>
-              <span className="store-sub">Medak, Telangana – 502110</span>
+              <strong>{t("common:storeName")}</strong>
+              <span className="store-sub">{t("common:storeLocation")}</span>
             </div>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>Back to Store</button>
+          <div className="store-actions">
+            <LanguageSwitcher />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>{t("orders_account:backToStore")}</button>
+          </div>
         </header>
         <main className="store-main">
           <section className="panel" style={{ maxWidth: 500, margin: "2rem auto", textAlign: "center" }}>
-            <h2>Sign in for Customer Support</h2>
+            <h2>{t("orders_account:signInSupport")}</h2>
             <button type="button" className="btn btn-primary" onClick={() => navigate("/login", { redirectTo: "/support" })}>
-              Sign In
+              {t("common:login")}
             </button>
           </section>
         </main>
@@ -152,15 +158,16 @@ export default function CustomerSupportPage({ navigate }) {
         <div className="store-brand" onClick={() => navigate("/")} style={{ cursor: "pointer" }}>
           <div className="brand-badge" aria-hidden="true">SB</div>
           <div>
-            <strong>Sri Sai Balaji Kirana &amp; General Stores</strong>
-            <span className="store-sub">Medak, Telangana – 502110</span>
+            <strong>{t("common:storeName")}</strong>
+            <span className="store-sub">{t("common:storeLocation")}</span>
           </div>
         </div>
         <div className="store-actions">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>Storefront</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/account")}>My Account</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/orders")}>My Orders</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>Logout</button>
+          <LanguageSwitcher />
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/")}>{t("orders_account:storefront")}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/account")}>{t("common:account")}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/orders")}>{t("common:myOrders")}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={logout}>{t("common:logout")}</button>
         </div>
       </header>
 
@@ -169,9 +176,9 @@ export default function CustomerSupportPage({ navigate }) {
         {success && <div className="alert-banner alert-success" role="status">{success}</div>}
 
         <section className="panel" style={{ minWidth: 0 }}>
-          <h1 style={{ marginTop: 0, fontSize: "1.3rem" }}>Sri Sai Balaji Support Desk</h1>
+          <h1 style={{ marginTop: 0, fontSize: "1.3rem" }}>{t("orders_account:supportDeskTitle")}</h1>
           <div className="alert-banner" style={{ background: "#fef3c7", color: "#92400e", border: "1px solid #f59e0b", marginBottom: "0.85rem" }}>
-            Never share your password, OTP, full card number, CVV, or UPI PIN with the store.
+            {t("orders_account:securityWarning")}
           </div>
 
           <form onSubmit={handleCreateTicket} style={{ display: "grid", gap: "0.75rem", maxWidth: 640 }}>
@@ -217,15 +224,15 @@ export default function CustomerSupportPage({ navigate }) {
               />
             </label>
             <div>
-              <button type="submit" className="btn btn-primary btn-sm">Submit Support Ticket</button>
+              <button type="submit" className="btn btn-primary btn-sm">{t("orders_account:submitTicket")}</button>
             </div>
           </form>
         </section>
 
         <section className="panel" style={{ minWidth: 0 }}>
-          <h2 style={{ marginTop: 0 }}>My Support Tickets</h2>
-          {loading ? <p className="muted-text">Loading tickets...</p> : tickets.length === 0 ? (
-            <p className="muted-text">You have not created any support tickets yet.</p>
+          <h2 style={{ marginTop: 0 }}>{t("orders_account:myTickets")}</h2>
+          {loading ? <p className="muted-text">{t("common:loading")}</p> : tickets.length === 0 ? (
+            <p className="muted-text">{t("orders_account:noTickets")}</p>
           ) : (
             <div className="table-wrap">
               <table className="data-table">
@@ -256,7 +263,7 @@ export default function CustomerSupportPage({ navigate }) {
                 <span className="muted-text">Status: <strong>{selectedTicket.status}</strong></span>
               </div>
               {selectedTicket.status === "resolved" && (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={handleReopen}>Reopen Ticket</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleReopen}>{t("orders_account:reopenTicket")}</button>
               )}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem", margin: "1rem 0" }}>
@@ -279,7 +286,7 @@ export default function CustomerSupportPage({ navigate }) {
                   required
                 />
                 <div>
-                  <button type="submit" className="btn btn-primary btn-sm">Send Reply</button>
+                  <button type="submit" className="btn btn-primary btn-sm">{t("orders_account:sendReply")}</button>
                 </div>
               </form>
             )}

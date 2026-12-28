@@ -358,3 +358,29 @@ FROM (VALUES
   ('How can I track my order or contact support?', 'Visit My Orders to view live order tracking, or open the Support Desk from your account to send a message to our store team.', 1, 5)
 ) AS v(question, answer, is_active, display_order)
 WHERE NOT EXISTS (SELECT 1 FROM faqs f WHERE f.question = v.question);
+
+-- 10. Phase 9.1 Telugu Notification Template Translations (22 te-IN in_app templates)
+INSERT INTO notification_template_translations (template_key, channel, language, subject, body, is_active) VALUES
+('order_placed', 'in_app', 'te-IN', 'ఆర్డర్ నిర్ధారించబడింది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} (₹{{total}}) శ్రీ సాయి బాలాజీ కిరాణా మరియు జనరల్ స్టోర్స్ వద్ద నమోదైంది.', 1),
+('order_confirmed', 'in_app', 'te-IN', 'ఆర్డర్ నిర్ధారించబడింది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} స్టోర్ ద్వారా నిర్ధారించబడింది. {{note}}', 1),
+('order_processing', 'in_app', 'te-IN', 'ఆర్డర్ సిద్ధమవుతోంది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} ప్యాకింగ్ కోసం సిద్ధమవుతోంది. {{note}}', 1),
+('order_packed', 'in_app', 'te-IN', 'ఆర్డర్ ప్యాక్ చేయబడింది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} ప్యాక్ చేయబడింది. {{note}}', 1),
+('order_shipped', 'in_app', 'te-IN', 'ఆర్డర్ పంపబడింది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} పంపబడింది. {{note}}', 1),
+('out_for_delivery', 'in_app', 'te-IN', 'డెలివరీకి బయలుదేరింది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} డెలివరీ కోసం బయలుదేరింది. {{note}}', 1),
+('order_delivered', 'in_app', 'te-IN', 'ఆర్డర్ డెలివరీ అయింది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} డెలివరీ చేయబడింది. శ్రీ సాయి బాలాజీ స్టోర్స్‌లో కొనుగోలు చేసినందుకు ధన్యవాదాలు!', 1),
+('ready_for_pickup', 'in_app', 'te-IN', 'పికప్ కోసం సిద్ధం: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} స్టోర్ కౌంటర్ వద్ద పికప్ కోసం సిద్ధంగా ఉంది. {{note}}', 1),
+('order_picked_up', 'in_app', 'te-IN', 'ఆర్డర్ పికప్ పూర్తయింది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} స్టోర్ నుండి తీసుకోబడింది. ధన్యవాదాలు!', 1),
+('order_cancelled', 'in_app', 'te-IN', 'ఆర్డర్ రద్దు చేయబడింది: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} రద్దు చేయబడింది. {{note}}', 1),
+('delivery_timing_updated', 'in_app', 'te-IN', 'డెలివరీ సమయం సమాచారం: {{order_number}}', 'మీ ఆర్డర్ {{order_number}} డెలివరీ సమయం స్టోర్ ద్వారా నిర్ధారించబడింది: {{note}}', 1),
+('payment_success', 'in_app', 'te-IN', 'చెల్లింపు విజయవంతమైంది: {{order_number}}', 'ఆర్డర్ {{order_number}} కోసం ₹{{amount}} చెల్లింపు విజయవంతంగా అందింది.', 1),
+('payment_failed', 'in_app', 'te-IN', 'చెల్లింపు విఫలమైంది: {{order_number}}', 'ఆర్డర్ {{order_number}} కోసం ₹{{amount}} చెల్లింపు పూర్తికాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.', 1),
+('cod_collected', 'in_app', 'te-IN', 'నగదు చెల్లింపు అందింది: {{order_number}}', 'ఆర్డర్ {{order_number}} కోసం ₹{{amount}} నగదు చెల్లింపు అందింది.', 1),
+('refund_processing', 'in_app', 'te-IN', 'రీఫండ్ ప్రాసెస్ అవుతోంది: {{order_number}}', 'ఆర్డర్ {{order_number}} కోసం ₹{{amount}} రీఫండ్ ప్రారంభించబడింది.', 1),
+('refund_succeeded', 'in_app', 'te-IN', 'రీఫండ్ విజయవంతమైంది: {{order_number}}', 'ఆర్డర్ {{order_number}} కోసం ₹{{amount}} రీఫండ్ ప్రాసెస్ చేయబడింది.', 1),
+('refund_failed', 'in_app', 'te-IN', 'రీఫండ్ విఫలమైంది: {{order_number}}', 'ఆర్డర్ {{order_number}} కోసం ₹{{amount}} రీఫండ్ పూర్తికాలేదు. దయచేసి స్టోర్‌ను సంప్రదించండి.', 1),
+('discount_offer', 'in_app', 'te-IN', 'ప్రత్యేక తగ్గింపు ఆఫర్: {{title}}', '{{message}}', 1),
+('loyalty_earned', 'in_app', 'te-IN', '{{points}} లాయల్టీ పాయింట్లు వచ్చాయి', 'మీరు {{points}} శ్రీ సాయి బాలాజీ లాయల్టీ పాయింట్లు పొందారు. ప్రస్తుత బ్యాలెన్స్: {{balance}}.', 1),
+('loyalty_redeemed', 'in_app', 'te-IN', '{{points}} లాయల్టీ పాయింట్లు వినియోగించబడ్డాయి', 'మీరు ₹{{rupee_value}} విలువైన {{points}} లాయల్టీ పాయింట్లను వినియోగించారు. ప్రస్తుత బ్యాలెన్స్: {{balance}}.', 1),
+('loyalty_reversed', 'in_app', 'te-IN', 'లాయల్టీ పాయింట్లు సర్దుబాటు: {{points}}', 'ఆర్డర్ మార్పు కారణంగా {{points}} పాయింట్లు సర్దుబాటు చేయబడ్డాయి. ప్రస్తుత బ్యాలెన్స్: {{balance}}.', 1),
+('announcement', 'in_app', 'te-IN', '{{title}}', '{{message}}', 1)
+ON CONFLICT (template_key, channel, language) DO NOTHING;

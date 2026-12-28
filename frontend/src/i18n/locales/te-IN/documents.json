@@ -1,0 +1,18 @@
+{
+  "print": "ప్రింట్ చేయండి",
+  "downloadPdf": "PDF డౌన్‌లోడ్ చేయండి",
+  "closePreview": "మూసివేయండి",
+  "taxInvoice": "పన్ను ఇన్వాయిస్",
+  "paymentReceipt": "చెల్లింపు రసీదు",
+  "posReceipt": "కౌంటర్ సేల్ రసీదు",
+  "item": "వస్తువు",
+  "variant": "వేరియంట్",
+  "qty": "పరిమాణం",
+  "rate": "ధర",
+  "amount": "మొత్తం",
+  "subtotal": "ఉప మొత్తం",
+  "discount": "తగ్గింపు",
+  "deliveryCharge": "డెలివరీ ఛార్జీ",
+  "grandTotal": "మొత్తం చెల్లింపు",
+  "printSavePdf": "ప్రింట్ / PDF సేవ్ చేయండి"
+}

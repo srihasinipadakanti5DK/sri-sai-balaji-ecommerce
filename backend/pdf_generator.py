@@ -1,94 +1,63 @@
-"""Pure-Python A4 PDF generator for Sri Sai Balaji Kirana and General Stores invoices & receipts."""
+"""Unicode A4 PDF generator (fpdf2 + HarfBuzz) for Sri Sai Balaji Kirana and General Stores."""
+from pathlib import Path
 from typing import Iterable, List, Optional, Tuple
 
+from fpdf import FPDF
 
-def _pdf_escape(text: str) -> str:
-    """Escape text for PDF Type1 Helvetica strings (ASCII-safe)."""
-    safe = (
-        str(text or "")
-        .replace("\u20b9", "Rs. ")
-        .replace("\u2013", "-")
-        .replace("\u2014", "-")
-        .replace("\r", " ")
-        .replace("\n", " ")
-    )
-    ascii_safe = safe.encode("latin-1", "replace").decode("latin-1")
-    return ascii_safe.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+FONTS_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
+_NOTO_LATIN_REG = FONTS_DIR / "NotoSans-Regular.ttf"
+_NOTO_LATIN_BOLD = FONTS_DIR / "NotoSans-Bold.ttf"
+_NOTO_TE_REG = FONTS_DIR / "NotoSansTelugu-Regular.ttf"
+_NOTO_TE_BOLD = FONTS_DIR / "NotoSansTelugu-Bold.ttf"
 
 
-def _wrap_text(text: str, max_chars: int) -> List[str]:
-    words = str(text or "").split()
-    if not words:
-        return [""]
-    lines: List[str] = []
-    cur = words[0]
-    for w in words[1:]:
-        if len(cur) + 1 + len(w) <= max_chars:
-            cur = f"{cur} {w}"
-        else:
-            lines.append(cur)
-            cur = w
-    lines.append(cur)
-    return lines
+def fonts_available() -> bool:
+    return all(p.is_file() for p in (_NOTO_LATIN_REG, _NOTO_LATIN_BOLD, _NOTO_TE_REG, _NOTO_TE_BOLD))
 
 
-def _build_pdf_bytes(page_streams: List[str]) -> bytes:
-    """Assemble valid multi-page PDF 1.4 bytes from content streams."""
-    objects: List[bytes] = []
+class _ShopEasePDF(FPDF):
+    def __init__(self, contd_header: str = "") -> None:
+        super().__init__(orientation="P", unit="pt", format="A4")
+        self.pdf_version = "1.4"
+        self._contd_header = contd_header
+        self.set_margins(45, 45, 45)
+        self.set_auto_page_break(auto=True, margin=45)
 
-    def add_obj(body: bytes) -> int:
-        objects.append(body)
-        return len(objects)
+    def header(self) -> None:
+        if self.page_no() > 1 and self._contd_header:
+            self.set_font("NotoSans", "B", 9)
+            self.cell(0, 14, self._contd_header, new_x="LMARGIN", new_y="NEXT")
+            y = self.get_y()
+            self.line(45, y + 2, 550, y + 2)
+            self.ln(8)
 
-    font_regular_id = add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-    font_bold_id = add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
 
-    pages_placeholder_id = add_obj(b"")  # reserved for /Pages
-    page_ids: List[int] = []
-
-    for stream_text in page_streams:
-        stream_bytes = stream_text.encode("latin-1", "replace")
-        content_id = add_obj(
-            f"<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii")
-            + stream_bytes
-            + b"\nendstream"
-        )
-        page_id = add_obj(
-            (
-                f"<< /Type /Page /Parent {pages_placeholder_id} 0 R "
-                f"/MediaBox [0 0 595 842] "
-                f"/Resources << /Font << /F1 {font_regular_id} 0 R /F2 {font_bold_id} 0 R >> >> "
-                f"/Contents {content_id} 0 R >>"
-            ).encode("ascii")
-        )
-        page_ids.append(page_id)
-
-    kids_str = " ".join(f"{pid} 0 R" for pid in page_ids)
-    objects[pages_placeholder_id - 1] = (
-        f"<< /Type /Pages /Kids [ {kids_str} ] /Count {len(page_ids)} >>".encode("ascii")
-    )
-    catalog_id = add_obj(f"<< /Type /Catalog /Pages {pages_placeholder_id} 0 R >>".encode("ascii"))
-
-    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
-    offsets: List[int] = []
-    for idx, body in enumerate(objects, start=1):
-        offsets.append(len(out))
-        out.extend(f"{idx} 0 obj\n".encode("ascii"))
-        out.extend(body)
-        out.extend(b"\nendobj\n")
-
-    xref_pos = len(out)
-    out.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
-    out.extend(b"0000000000 65535 f \n")
-    for off in offsets:
-        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
-    out.extend(
-        (
-            f"trailer\n<< /Size {len(objects) + 1} /Root {catalog_id} 0 R >>\n"
-            f"startxref\n{xref_pos}\n%%EOF\n"
-        ).encode("ascii")
-    )
-    return bytes(out)
+_LABELS = {
+    "en-IN": {
+        "contact": "Contact",
+        "gstin": "GSTIN",
+        "no": "No",
+        "date": "Date",
+        "customer_details": "Customer / Billing Details",
+        "item": "Item",
+        "qty": "Qty",
+        "rate": "Rate",
+        "amount": "Amount",
+        "contd": "contd.",
+    },
+    "te-IN": {
+        "contact": "సంప్రదింపు",
+        "gstin": "GSTIN",
+        "no": "నం.",
+        "date": "తేదీ",
+        "customer_details": "కస్టమర్ / బిల్లింగ్ వివరాలు",
+        "item": "వస్తువు",
+        "qty": "పరిమాణం",
+        "rate": "ధర",
+        "amount": "మొత్తం",
+        "contd": "కొనసాగింపు",
+    },
+}
 
 
 def render_document_pdf(
@@ -107,118 +76,137 @@ def render_document_pdf(
     items: Iterable[dict] = (),
     summary_lines: Iterable[Tuple[str, str]] = (),
     footer_text: str = "",
+    language: str = "en-IN",
 ) -> bytes:
-    """Render an A4 invoice or receipt PDF with automatic multi-page pagination."""
-    pages: List[List[str]] = []
-    cmds: List[str] = []
-    y = 795
+    """Render a Unicode A4 invoice or receipt PDF with HarfBuzz Telugu & English shaping."""
+    if not fonts_available():
+        raise RuntimeError(f"Required Noto Sans / Noto Sans Telugu fonts missing in {FONTS_DIR}")
 
-    def start_page():
-        nonlocal cmds, y
-        cmds = []
-        pages.append(cmds)
-        y = 795
+    lang = "te-IN" if str(language or "").strip().lower().startswith("te") else "en-IN"
+    lbl = _LABELS[lang]
 
-    def text(x: int, y_pos: int, s: str, size: int = 10, bold: bool = False):
-        font = "F2" if bold else "F1"
-        cmds.append(f"BT /{font} {size} Tf {x} {y_pos} Td ({_pdf_escape(s)}) Tj ET")
+    safe_biz = business_name or (
+        "శ్రీ సాయి బాలాజీ కిరాణా మరియు జనరల్ స్టోర్స్" if lang == "te-IN" else "Sri Sai Balaji Kirana and General Stores"
+    )
+    safe_addr = business_address or (
+        "మెదక్, తెలంగాణ - 502110, భారతదేశం" if lang == "te-IN" else "Medak, Telangana - 502110, India"
+    )
+    contd_text = f"{safe_biz}  |  {title}: {doc_number} ({lbl['contd']})"
 
-    def hline(y_pos: int):
-        cmds.append(f"0.6 w 45 {y_pos} m 550 {y_pos} l S")
+    pdf = _ShopEasePDF(contd_header=contd_text)
+    pdf.add_font("NotoSans", "", str(_NOTO_LATIN_REG))
+    pdf.add_font("NotoSans", "B", str(_NOTO_LATIN_BOLD))
+    pdf.add_font("NotoSansTelugu", "", str(_NOTO_TE_REG))
+    pdf.add_font("NotoSansTelugu", "B", str(_NOTO_TE_BOLD))
+    pdf.set_fallback_fonts(["NotoSansTelugu"], exact_match=True)
+    pdf.set_text_shaping(use_shaping_engine=True)
 
-    def ensure_space(needed: int):
-        nonlocal y
-        if y - needed < 65:
-            start_page()
-            text(45, y, f"{business_name}  |  {title}: {doc_number} (contd.)", size=9, bold=True)
-            y -= 18
-            hline(y)
-            y -= 18
+    pdf.add_page()
+    pdf.set_draw_color(80, 80, 80)
+    pdf.set_line_width(0.6)
 
-    start_page()
-    text(45, y, business_name or "Sri Sai Balaji Kirana and General Stores", size=15, bold=True)
-    y -= 16
-    for addr_line in _wrap_text(business_address or "Medak, Telangana - 502110, India", 78):
-        text(45, y, addr_line, size=9)
-        y -= 12
+    # Header block
+    pdf.set_font("NotoSans", "B", 14)
+    pdf.multi_cell(505, 19, safe_biz, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("NotoSans", "", 9)
+    pdf.multi_cell(505, 13, safe_addr, new_x="LMARGIN", new_y="NEXT")
     if business_contact:
-        text(45, y, f"Contact: {business_contact}", size=9)
-        y -= 12
+        pdf.cell(505, 13, f"{lbl['contact']}: {business_contact}", new_x="LMARGIN", new_y="NEXT")
     if gstin:
-        text(45, y, f"GSTIN: {gstin}", size=9, bold=True)
-        y -= 12
+        pdf.set_font("NotoSans", "B", 9)
+        pdf.cell(505, 13, f"{lbl['gstin']}: {gstin}", new_x="LMARGIN", new_y="NEXT")
 
-    y -= 4
-    hline(y)
-    y -= 18
-    text(45, y, title.upper(), size=13, bold=True)
-    text(350, y, f"No: {doc_number}", size=10, bold=True)
-    y -= 15
-    text(45, y, f"{reference_label}: {reference_value}", size=9)
-    text(350, y, f"Date: {doc_date}", size=9)
-    y -= 14
+    pdf.ln(4)
+    pdf.line(45, pdf.get_y(), 550, pdf.get_y())
+    pdf.ln(8)
+
+    # Document title & metadata
+    y_title = pdf.get_y()
+    pdf.set_font("NotoSans", "B", 12)
+    pdf.set_xy(45, y_title)
+    pdf.cell(300, 17, title.upper() if lang == "en-IN" else title)
+    pdf.set_font("NotoSans", "B", 10)
+    pdf.set_xy(350, y_title)
+    pdf.cell(200, 17, f"{lbl['no']}: {doc_number}", align="R", new_x="LMARGIN", new_y="NEXT")
+
+    y_ref = pdf.get_y()
+    pdf.set_font("NotoSans", "", 9)
+    pdf.set_xy(45, y_ref)
+    pdf.cell(300, 14, f"{reference_label}: {reference_value}")
+    pdf.set_xy(350, y_ref)
+    pdf.cell(200, 14, f"{lbl['date']}: {doc_date}", align="R", new_x="LMARGIN", new_y="NEXT")
 
     for k, v in meta_lines:
-        text(45, y, f"{k}: {v}", size=9)
-        y -= 13
+        pdf.multi_cell(505, 13, f"{k}: {v}", new_x="LMARGIN", new_y="NEXT")
 
-    cust_list = [c for c in customer_lines if str(c or "").strip()]
+    cust_list = [str(c).strip() for c in customer_lines if str(c or "").strip()]
     if cust_list:
-        y -= 4
-        text(45, y, "Customer / Billing Details:", size=9, bold=True)
-        y -= 13
+        pdf.ln(4)
+        pdf.set_font("NotoSans", "B", 9)
+        pdf.cell(505, 14, f"{lbl['customer_details']}:", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("NotoSans", "", 9)
         for cl in cust_list:
-            for wl in _wrap_text(cl, 78):
-                ensure_space(16)
-                text(45, y, wl, size=9)
-                y -= 12
+            pdf.multi_cell(505, 13, cl, new_x="LMARGIN", new_y="NEXT")
 
+    # Line items table
     item_list = list(items)
     if item_list:
-        y -= 6
-        ensure_space(36)
-        hline(y)
-        y -= 14
-        text(45, y, "Item", size=9, bold=True)
-        text(310, y, "Qty", size=9, bold=True)
-        text(370, y, "Rate", size=9, bold=True)
-        text(465, y, "Amount", size=9, bold=True)
-        y -= 8
-        hline(y)
-        y -= 14
+        pdf.ln(6)
+        pdf.line(45, pdf.get_y(), 550, pdf.get_y())
+        pdf.ln(4)
+        y_hdr = pdf.get_y()
+        pdf.set_font("NotoSans", "B", 9)
+        pdf.set_xy(45, y_hdr)
+        pdf.cell(260, 15, lbl["item"])
+        pdf.cell(55, 15, lbl["qty"], align="R")
+        pdf.cell(90, 15, lbl["rate"], align="R")
+        pdf.cell(100, 15, lbl["amount"], align="R", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(2)
+        pdf.line(45, pdf.get_y(), 550, pdf.get_y())
+        pdf.ln(4)
 
+        pdf.set_font("NotoSans", "", 9)
         for it in item_list:
-            name = str(it.get("name") or "Item")
+            name = str(it.get("name") or lbl["item"])
             variant = str(it.get("variant") or "").strip()
             label = f"{name} ({variant})" if variant else name
-            wrapped = _wrap_text(label, 42)
-            ensure_space(14 * len(wrapped) + 6)
-            text(45, y, wrapped[0], size=9)
-            text(310, y, str(it.get("quantity", "")), size=9)
-            text(370, y, f"Rs. {float(it.get('unit_price', 0)):.2f}", size=9)
-            text(465, y, f"Rs. {float(it.get('line_total', 0)):.2f}", size=9)
-            y -= 13
-            for extra in wrapped[1:]:
-                text(52, y, extra, size=8)
-                y -= 11
+            if pdf.get_y() > 745:
+                pdf.add_page()
+            y_row = pdf.get_y()
+            pdf.set_xy(45, y_row)
+            pdf.multi_cell(255, 13, label)
+            y_after_name = pdf.get_y()
 
-    y -= 4
-    ensure_space(24 + 14 * len(list(summary_lines)))
-    hline(y)
-    y -= 16
-    for label, val in summary_lines:
-        is_grand = "grand" in label.lower() or "total paid" in label.lower()
-        text(320, y, f"{label}:", size=10 if is_grand else 9, bold=is_grand)
-        text(465, y, val, size=10 if is_grand else 9, bold=is_grand)
-        y -= 15 if is_grand else 13
+            pdf.set_xy(305, y_row)
+            pdf.cell(55, 13, str(it.get("quantity", "")), align="R")
+            pdf.cell(90, 13, f"₹{float(it.get('unit_price', 0)):.2f}", align="R")
+            pdf.cell(100, 13, f"₹{float(it.get('line_total', 0)):.2f}", align="R")
+            pdf.set_y(max(y_after_name, y_row + 15))
+
+    # Totals summary
+    summary_list = list(summary_lines)
+    if pdf.get_y() + 24 + 16 * len(summary_list) > 780:
+        pdf.add_page()
+    pdf.ln(4)
+    pdf.line(45, pdf.get_y(), 550, pdf.get_y())
+    pdf.ln(6)
+    for label, val in summary_list:
+        low = label.lower()
+        is_grand = "grand" in low or "total paid" in low or "మొత్తం" in label
+        pdf.set_font("NotoSans", "B" if is_grand else "", 10 if is_grand else 9)
+        y_sum = pdf.get_y()
+        pdf.set_xy(280, y_sum)
+        pdf.cell(170, 15 if is_grand else 13, f"{label}:", align="R")
+        pdf.cell(100, 15 if is_grand else 13, str(val), align="R", new_x="LMARGIN", new_y="NEXT")
 
     if footer_text:
-        y -= 10
-        ensure_space(28)
-        hline(y)
-        y -= 14
-        for fl in _wrap_text(footer_text, 82):
-            text(45, y, fl, size=8)
-            y -= 11
+        pdf.ln(8)
+        if pdf.get_y() > 750:
+            pdf.add_page()
+        pdf.line(45, pdf.get_y(), 550, pdf.get_y())
+        pdf.ln(5)
+        pdf.set_font("NotoSans", "", 8)
+        pdf.multi_cell(505, 12, footer_text, new_x="LMARGIN", new_y="NEXT")
 
-    return _build_pdf_bytes(["\n".join(p) for p in pages])
+    raw = pdf.output()
+    return bytes(raw)

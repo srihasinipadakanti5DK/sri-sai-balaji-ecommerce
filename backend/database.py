@@ -1501,6 +1501,102 @@ def init_db():
         """)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_pos_receipts_sale ON pos_receipts(in_store_sale_id)")
 
+        # Phase 9 Gate 9B: Additive multilingual schema (backward-compatible)
+        def _ensure_column(table: str, col: str, ddl_type: str) -> None:
+            existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+            if col not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl_type}")
+
+        _ensure_column("users", "preferred_language", "TEXT NOT NULL DEFAULT 'te-IN'")
+        _ensure_column("products", "name_te", "TEXT")
+        _ensure_column("products", "description_te", "TEXT")
+        _ensure_column("categories", "name_te", "TEXT")
+        _ensure_column("categories", "description_te", "TEXT")
+        _ensure_column("delivery_areas", "area_name_te", "TEXT")
+        _ensure_column("homepage_content", "heading_te", "TEXT")
+        _ensure_column("homepage_content", "subheading_te", "TEXT")
+        _ensure_column("homepage_content", "description_te", "TEXT")
+        _ensure_column("homepage_content", "primary_btn_text_te", "TEXT")
+        _ensure_column("homepage_content", "secondary_btn_text_te", "TEXT")
+        _ensure_column("content_pages", "title_te", "TEXT")
+        _ensure_column("content_pages", "content_te", "TEXT")
+        _ensure_column("faqs", "question_te", "TEXT")
+        _ensure_column("faqs", "answer_te", "TEXT")
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS notification_template_translations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                template_key TEXT NOT NULL,
+                channel TEXT NOT NULL CHECK(channel IN ('in_app','email','sms','whatsapp')),
+                language TEXT NOT NULL CHECK(language IN ('te-IN','en-IN')),
+                subject TEXT NOT NULL,
+                body TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1)),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(template_key, channel, language)
+            )
+        """)
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_notif_tpl_trans_lookup "
+            "ON notification_template_translations(template_key, channel, language)"
+        )
+
+        te_notification_seeds = [
+            ("order_placed", "in_app", "ఆర్డర్ నిర్ధారించబడింది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} (₹{{total}}) శ్రీ సాయి బాలాజీ కిరాణా మరియు జనరల్ స్టోర్స్ వద్ద నమోదైంది."),
+            ("order_confirmed", "in_app", "ఆర్డర్ నిర్ధారించబడింది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} స్టోర్ ద్వారా నిర్ధారించబడింది. {{note}}"),
+            ("order_processing", "in_app", "ఆర్డర్ సిద్ధమవుతోంది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} ప్యాకింగ్ కోసం సిద్ధమవుతోంది. {{note}}"),
+            ("order_packed", "in_app", "ఆర్డర్ ప్యాక్ చేయబడింది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} ప్యాక్ చేయబడింది. {{note}}"),
+            ("order_shipped", "in_app", "ఆర్డర్ పంపబడింది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} పంపబడింది. {{note}}"),
+            ("out_for_delivery", "in_app", "డెలివరీకి బయలుదేరింది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} డెలివరీ కోసం బయలుదేరింది. {{note}}"),
+            ("order_delivered", "in_app", "ఆర్డర్ డెలివరీ అయింది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} డెలివరీ చేయబడింది. శ్రీ సాయి బాలాజీ స్టోర్స్‌లో కొనుగోలు చేసినందుకు ధన్యవాదాలు!"),
+            ("ready_for_pickup", "in_app", "పికప్ కోసం సిద్ధం: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} స్టోర్ కౌంటర్ వద్ద పికప్ కోసం సిద్ధంగా ఉంది. {{note}}"),
+            ("order_picked_up", "in_app", "ఆర్డర్ పికప్ పూర్తయింది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} స్టోర్ నుండి తీసుకోబడింది. ధన్యవాదాలు!"),
+            ("order_cancelled", "in_app", "ఆర్డర్ రద్దు చేయబడింది: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} రద్దు చేయబడింది. {{note}}"),
+            ("delivery_timing_updated", "in_app", "డెలివరీ సమయం సమాచారం: {{order_number}}",
+             "మీ ఆర్డర్ {{order_number}} డెలివరీ సమయం స్టోర్ ద్వారా నిర్ధారించబడింది: {{note}}"),
+            ("payment_success", "in_app", "చెల్లింపు విజయవంతమైంది: {{order_number}}",
+             "ఆర్డర్ {{order_number}} కోసం ₹{{amount}} చెల్లింపు విజయవంతంగా అందింది."),
+            ("payment_failed", "in_app", "చెల్లింపు విఫలమైంది: {{order_number}}",
+             "ఆర్డర్ {{order_number}} కోసం ₹{{amount}} చెల్లింపు పూర్తికాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి."),
+            ("cod_collected", "in_app", "నగదు చెల్లింపు అందింది: {{order_number}}",
+             "ఆర్డర్ {{order_number}} కోసం ₹{{amount}} నగదు చెల్లింపు అందింది."),
+            ("refund_processing", "in_app", "రీఫండ్ ప్రాసెస్ అవుతోంది: {{order_number}}",
+             "ఆర్డర్ {{order_number}} కోసం ₹{{amount}} రీఫండ్ ప్రారంభించబడింది."),
+            ("refund_succeeded", "in_app", "రీఫండ్ విజయవంతమైంది: {{order_number}}",
+             "ఆర్డర్ {{order_number}} కోసం ₹{{amount}} రీఫండ్ ప్రాసెస్ చేయబడింది."),
+            ("refund_failed", "in_app", "రీఫండ్ విఫలమైంది: {{order_number}}",
+             "ఆర్డర్ {{order_number}} కోసం ₹{{amount}} రీఫండ్ పూర్తికాలేదు. దయచేసి స్టోర్‌ను సంప్రదించండి."),
+            ("discount_offer", "in_app", "ప్రత్యేక తగ్గింపు ఆఫర్: {{title}}",
+             "{{message}}"),
+            ("loyalty_earned", "in_app", "{{points}} లాయల్టీ పాయింట్లు వచ్చాయి",
+             "మీరు {{points}} శ్రీ సాయి బాలాజీ లాయల్టీ పాయింట్లు పొందారు. ప్రస్తుత బ్యాలెన్స్: {{balance}}."),
+            ("loyalty_redeemed", "in_app", "{{points}} లాయల్టీ పాయింట్లు వినియోగించబడ్డాయి",
+             "మీరు ₹{{rupee_value}} విలువైన {{points}} లాయల్టీ పాయింట్లను వినియోగించారు. ప్రస్తుత బ్యాలెన్స్: {{balance}}."),
+            ("loyalty_reversed", "in_app", "లాయల్టీ పాయింట్లు సర్దుబాటు: {{points}}",
+             "ఆర్డర్ మార్పు కారణంగా {{points}} పాయింట్లు సర్దుబాటు చేయబడ్డాయి. ప్రస్తుత బ్యాలెన్స్: {{balance}}."),
+            ("announcement", "in_app", "{{title}}", "{{message}}"),
+        ]
+        for tpl_key, ch, subj, body_txt in te_notification_seeds:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO notification_template_translations(
+                    template_key, channel, language, subject, body, is_active
+                ) VALUES(?, ?, 'te-IN', ?, ?, 1)
+                """,
+                (tpl_key, ch, subj, body_txt),
+            )
+
         conn.commit()
 
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const UNITS = ["piece", "packet", "kg", "g", "litre", "ml", "box", "dozen"];
 
@@ -16,6 +17,7 @@ const EMPTY_VARIANT_FORM = {
 };
 
 export default function AdminVariantsPage({ initialProductId = null }) {
+  const { t } = useLanguage();
   const [products, setProducts] = useState([]);
   const [selectedProductId, setSelectedProductId] = useState(
     initialProductId ? String(initialProductId) : ""
@@ -248,7 +250,7 @@ export default function AdminVariantsPage({ initialProductId = null }) {
     <div className="overview-stack">
       <div className="page-toolbar">
         <div>
-          <h2 className="section-title">Product Package Sizes &amp; Variants</h2>
+          <h2 className="section-title">{t("admin:variantsTitle")}</h2>
           <p className="muted-text">
             Manage pack sizes (e.g. 500 g, 1 kg, 5 kg), SKUs, MRP, selling price, and low-stock thresholds.
           </p>

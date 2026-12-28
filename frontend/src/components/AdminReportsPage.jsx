@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const PAGE_SIZE = 20;
-
-function formatCurrency(amount) {
-  return `₹${Number(amount || 0).toFixed(2)}`;
-}
 
 function getIstDateString(offsetDays = 0) {
   const now = new Date();
@@ -62,6 +59,7 @@ function downloadCsv(filename, headers, rows) {
 }
 
 export default function AdminReportsPage() {
+  const { t, formatCurrency } = useLanguage();
   const [preset, setPreset] = useState("this_month");
   const [startDate, setStartDate] = useState(() => getPresetRange("this_month").start);
   const [endDate, setEndDate] = useState(() => getPresetRange("this_month").end);
@@ -243,7 +241,7 @@ export default function AdminReportsPage() {
       <div className="panel" style={{ marginBottom: 16 }}>
         <div className="panel-head">
           <div>
-            <h2>Sales &amp; Revenue Filters (IST · Asia/Kolkata)</h2>
+            <h2>{t("admin:reportsTitle")}</h2>
             <p className="muted-text">
               Sales booked exclude cancelled orders. Collected revenue includes only verified online payments, collected COD, and counter sales.
             </p>

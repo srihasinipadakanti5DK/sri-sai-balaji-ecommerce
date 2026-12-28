@@ -98,7 +98,7 @@ class Step85PostgresSchemaStaticTests(unittest.TestCase):
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
             ).fetchall()
         ]
-        self.assertEqual(len(sqlite_tables), 46)
+        self.assertEqual(len(sqlite_tables), 47)
 
         for tbl in sqlite_tables:
             self.assertIn(tbl.lower(), pg_tables, msg=f"Missing PostgreSQL table '{tbl}'")
@@ -183,7 +183,7 @@ class Step85LivePostgresSchemaAndSmokeTests(unittest.TestCase):
                     "SELECT table_name FROM information_schema.tables WHERE table_schema='public'"
                 ).fetchall()
             }
-            self.assertGreaterEqual(len(tables), 47)
+            self.assertGreaterEqual(len(tables), 48)
 
 
 if __name__ == "__main__":

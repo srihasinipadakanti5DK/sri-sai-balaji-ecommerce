@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../api/client";
+import { useLanguage } from "../i18n/LanguageContext";
 
 const UNITS = ["piece", "packet", "kg", "g", "litre", "ml", "box", "dozen"];
 const PAGE_SIZE = 10;
 
 const EMPTY_CREATE_FORM = {
   name: "",
+  name_te: "",
   description: "",
+  description_te: "",
   brand: "",
   category: "",
   image_url: "",
@@ -20,6 +23,7 @@ const EMPTY_CREATE_FORM = {
 };
 
 export default function AdminProductsPage({ onManageVariants }) {
+  const { t, lv } = useLanguage();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -124,7 +128,9 @@ export default function AdminProductsPage({ onManageVariants }) {
         method: "POST",
         body: {
           name: createForm.name.trim(),
+          name_te: createForm.name_te.trim() || null,
           description: createForm.description.trim(),
+          description_te: createForm.description_te.trim() || null,
           brand: createForm.brand.trim() || null,
           category: createForm.category.trim(),
           image_url: createForm.image_url.trim() || null,
@@ -166,7 +172,9 @@ export default function AdminProductsPage({ onManageVariants }) {
     setEditingProduct(product);
     setEditForm({
       name: product.name || "",
+      name_te: product.name_te || "",
       description: product.description || "",
+      description_te: product.description_te || "",
       brand: product.brand || "",
       category: product.category || "",
       image_url: product.image_url || "",
@@ -192,7 +200,9 @@ export default function AdminProductsPage({ onManageVariants }) {
         method: "PUT",
         body: {
           name: editForm.name.trim(),
+          name_te: editForm.name_te.trim() || null,
           description: editForm.description.trim(),
+          description_te: editForm.description_te.trim() || null,
           brand: editForm.brand.trim() || null,
           category: editForm.category.trim(),
           image_url: editForm.image_url.trim() || null,
@@ -273,9 +283,9 @@ export default function AdminProductsPage({ onManageVariants }) {
       )}
 
       {showCreate && (
-        <section className="panel" aria-label="Add new product">
+        <section className="panel" aria-label={t("admin:addProduct")}>
           <div className="panel-header">
-            <h2>Add New Product</h2>
+            <h2>{t("admin:addProduct")}</h2>
           </div>
           <form onSubmit={handleCreateSubmit} className="form-grid">
             <div>
@@ -287,6 +297,16 @@ export default function AdminProductsPage({ onManageVariants }) {
                 value={createForm.name}
                 onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                 placeholder="e.g. Sona Masoori Rice"
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="add-prod-name-te">{t("admin:teluguNameLabel")}</label>
+              <input
+                id="add-prod-name-te"
+                className="text-input"
+                value={createForm.name_te}
+                onChange={(e) => setCreateForm({ ...createForm, name_te: e.target.value })}
+                placeholder="ఉదా. సోనా మసూరి బియ్యం"
               />
             </div>
             <div>
@@ -409,6 +429,16 @@ export default function AdminProductsPage({ onManageVariants }) {
                 onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
               />
             </div>
+            <div className="form-span-2">
+              <label className="field-label" htmlFor="add-prod-desc-te">{t("admin:teluguDescLabel")}</label>
+              <textarea
+                id="add-prod-desc-te"
+                rows={2}
+                className="text-input"
+                value={createForm.description_te}
+                onChange={(e) => setCreateForm({ ...createForm, description_te: e.target.value })}
+              />
+            </div>
             <div className="checkbox-row form-span-2">
               <input
                 id="add-prod-active"
@@ -435,9 +465,9 @@ export default function AdminProductsPage({ onManageVariants }) {
       )}
 
       {editingProduct && editForm && (
-        <section className="panel" aria-label="Edit product metadata">
+        <section className="panel" aria-label={t("admin:editProduct")}>
           <div className="panel-header">
-            <h2>Edit Product: {editingProduct.name}</h2>
+            <h2>{t("admin:editProduct")}: {lv(editingProduct, "name")}</h2>
           </div>
           <form onSubmit={handleEditSubmit} className="form-grid">
             <div>
@@ -448,6 +478,15 @@ export default function AdminProductsPage({ onManageVariants }) {
                 required
                 value={editForm.name}
                 onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="field-label" htmlFor="edit-prod-name-te">{t("admin:teluguNameLabel")}</label>
+              <input
+                id="edit-prod-name-te"
+                className="text-input"
+                value={editForm.name_te}
+                onChange={(e) => setEditForm({ ...editForm, name_te: e.target.value })}
               />
             </div>
             <div>
@@ -500,6 +539,16 @@ export default function AdminProductsPage({ onManageVariants }) {
                 className="text-input"
                 value={editForm.description}
                 onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+              />
+            </div>
+            <div className="form-span-2">
+              <label className="field-label" htmlFor="edit-prod-desc-te">{t("admin:teluguDescLabel")}</label>
+              <textarea
+                id="edit-prod-desc-te"
+                rows={2}
+                className="text-input"
+                value={editForm.description_te}
+                onChange={(e) => setEditForm({ ...editForm, description_te: e.target.value })}
               />
             </div>
             <div className="checkbox-row form-span-2">
@@ -647,7 +696,8 @@ export default function AdminProductsPage({ onManageVariants }) {
                           )}
                         </td>
                         <td>
-                          <strong>{p.name}</strong>
+                          <strong>{lv(p, "name")}</strong>
+                          {p.name_te && p.name_te !== lv(p, "name") ? <div className="muted-text">{p.name_te}</div> : null}
                           {p.brand && <div className="muted-text">{p.brand}</div>}
                         </td>
                         <td>{p.category || "—"}</td>

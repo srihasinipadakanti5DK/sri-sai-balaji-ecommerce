@@ -1,8 +1,7 @@
-function formatCurrency(val) {
-  return `₹${Number(val || 0).toFixed(2)}`;
-}
+import { useLanguage } from "../i18n/LanguageContext";
 
 export default function PrintableDocumentModal({ doc, onClose }) {
+  const { t, formatCurrency } = useLanguage();
   if (!doc) return null;
 
   const isInvoice = doc.type === "invoice";
@@ -44,7 +43,7 @@ export default function PrintableDocumentModal({ doc, onClose }) {
             {header.gstin_snapshot && <div className="muted-text">GSTIN: {header.gstin_snapshot}</div>}
           </div>
           <div style={{ textAlign: "right" }}>
-            <span className="badge badge-success">{isInvoice ? "RETAIL INVOICE" : "COUNTER RECEIPT"}</span>
+            <span className="badge badge-success">{isInvoice ? t("documents.taxInvoice") : t("documents.posReceipt")}</span>
             <div style={{ marginTop: "0.35rem" }}><strong>{doc.document_number}</strong></div>
             <div className="muted-text" style={{ fontSize: "0.84rem" }}>{doc.created_at}</div>
           </div>
@@ -65,11 +64,11 @@ export default function PrintableDocumentModal({ doc, onClose }) {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Item</th>
-                <th>Variant</th>
-                <th>Qty</th>
-                <th>Rate</th>
-                <th>Amount</th>
+                <th>{t("documents:item")}</th>
+                <th>{t("documents:variant")}</th>
+                <th>{t("documents:qty")}</th>
+                <th>{t("documents:rate")}</th>
+                <th>{t("documents:amount")}</th>
               </tr>
             </thead>
             <tbody>
@@ -88,23 +87,23 @@ export default function PrintableDocumentModal({ doc, onClose }) {
 
         <div style={{ display: "grid", gap: "0.35rem", maxWidth: 320, marginLeft: "auto", fontSize: "0.95rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>Subtotal</span>
+            <span>{t("documents:subtotal")}</span>
             <span>{formatCurrency(doc.subtotal)}</span>
           </div>
           {Number(doc.discount || 0) > 0 && (
             <div style={{ display: "flex", justifyContent: "space-between", color: "#15803d" }}>
-              <span>Discount</span>
+              <span>{t("documents:discount")}</span>
               <span>-{formatCurrency(doc.discount)}</span>
             </div>
           )}
           {Number(doc.delivery_charge || 0) > 0 && (
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>Delivery Charge</span>
+              <span>{t("documents:deliveryCharge")}</span>
               <span>{formatCurrency(doc.delivery_charge)}</span>
             </div>
           )}
           <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, borderTop: "1px solid #cbd5e1", paddingTop: "0.4rem", fontSize: "1.05rem" }}>
-            <span>Grand Total</span>
+            <span>{t("documents:grandTotal")}</span>
             <span>{formatCurrency(doc.total)}</span>
           </div>
         </div>
@@ -118,10 +117,10 @@ export default function PrintableDocumentModal({ doc, onClose }) {
 
         <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1.25rem" }}>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
-            Print / Save PDF
+            {t("documents:printSavePdf")}
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
-            Close
+            {t("documents:closePreview")}
           </button>
         </div>
       </div>

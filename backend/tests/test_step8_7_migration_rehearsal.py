@@ -24,63 +24,70 @@ import postgres_test_config as pg_cfg  # noqa: E402
 database.DB_PATH = TEMP_DB
 
 
+def _cleanup_temp_sqlite(db_path: Path) -> None:
+    database.close_db_pool()
+    for sfx in ("", "-wal", "-shm"):
+        p = Path(str(db_path) + sfx)
+        if p.exists():
+            try:
+                p.unlink()
+            except OSError:
+                pass
+
+
+def _create_synthetic_rehearsal_db(db_path: Path) -> Path:
+    _cleanup_temp_sqlite(db_path)
+    database.DB_PATH = db_path
+    os.environ["SHOPEASE_DB_PATH"] = str(db_path)
+    database.init_db()
+
+    # Populate purely synthetic records in isolated temp SQLite DB
+    with database.get_connection() as conn:
+        conn.execute(
+            "INSERT INTO users(id, name, email, password_hash, role, is_active) VALUES(101, 'Synthetic Buyer', 'syn_buyer@example.com', 'hash', 'customer', 1)"
+        )
+        conn.execute(
+            "INSERT INTO users(id, name, email, password_hash, role, is_active) VALUES(102, 'Synthetic Staff', 'syn_staff@example.com', 'hash', 'admin', 1)"
+        )
+        conn.execute(
+            "INSERT INTO products(id, name, description, price, category, stock, is_active) VALUES(201, 'Synthetic Rice', 'Test grain', 123.45, 'Grains', 10, 1)"
+        )
+        conn.execute(
+            "INSERT INTO product_variants(id, product_id, sku, variant_name, unit, mrp, price, stock, is_default, is_active) "
+            "VALUES(301, 201, 'SYN-RICE-1KG', '1 kg', 'kg', 130.00, 123.45, 9, 1, 1)"
+        )
+        conn.execute(
+            "INSERT INTO orders(id, order_number, user_id, address_snapshot, subtotal, delivery_charge, tax, discount, total, payment_method, payment_status, order_status, fulfillment_type) "
+            "VALUES(401, 'SHP-SYN-001', 101, 'Medak Town', 123.45, 0.00, 0.00, 0.00, 123.45, 'RAZORPAY', 'paid', 'delivered', 'home_delivery')"
+        )
+        conn.execute(
+            "INSERT INTO payments(id, order_id, provider, provider_order_id, provider_payment_id, amount, currency, status, signature_verified) "
+            "VALUES(501, 401, 'razorpay', 'order_syn_1', 'pay_syn_1', 123.45, 'INR', 'paid', 1)"
+        )
+        conn.execute(
+            "INSERT INTO invoices(id, order_id, invoice_number, subtotal_snapshot, grand_total_snapshot) "
+            "VALUES(601, 401, 'INV-SYN-0001', 123.45, 123.45)"
+        )
+        conn.execute(
+            "INSERT INTO in_store_sales(id, sale_reference, payment_method, total_amount, created_by, customer_id, subtotal) "
+            "VALUES(701, 'POS-SYN-001', 'CASH', 67.89, 102, 101, 67.89)"
+        )
+        conn.execute(
+            "INSERT INTO loyalty_ledger(id, user_id, entry_type, points_change, rupee_value, order_id, reference_key, reason, created_by) "
+            "VALUES(801, 101, 'earn', 15, 7.50, 401, 'earn:order:401', 'Synthetic reward', 102)"
+        )
+        conn.commit()
+    return db_path
+
+
 class Step87MigrationRehearsalOfflineTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        for sfx in ("", "-wal", "-shm"):
-            p = Path(str(TEMP_DB) + sfx)
-            if p.exists():
-                p.unlink()
-        database.DB_PATH = TEMP_DB
-        database.init_db()
-
-        # Populate purely synthetic records in isolated temp SQLite DB
-        with database.get_connection() as conn:
-            conn.execute(
-                "INSERT INTO users(id, name, email, password_hash, role, is_active) VALUES(101, 'Synthetic Buyer', 'syn_buyer@example.com', 'hash', 'customer', 1)"
-            )
-            conn.execute(
-                "INSERT INTO users(id, name, email, password_hash, role, is_active) VALUES(102, 'Synthetic Staff', 'syn_staff@example.com', 'hash', 'admin', 1)"
-            )
-            conn.execute(
-                "INSERT INTO products(id, name, description, price, category, stock, is_active) VALUES(201, 'Synthetic Rice', 'Test grain', 123.45, 'Grains', 10, 1)"
-            )
-            conn.execute(
-                "INSERT INTO product_variants(id, product_id, sku, variant_name, unit, mrp, price, stock, is_default, is_active) "
-                "VALUES(301, 201, 'SYN-RICE-1KG', '1 kg', 'kg', 130.00, 123.45, 9, 1, 1)"
-            )
-            conn.execute(
-                "INSERT INTO orders(id, order_number, user_id, address_snapshot, subtotal, delivery_charge, tax, discount, total, payment_method, payment_status, order_status, fulfillment_type) "
-                "VALUES(401, 'SHP-SYN-001', 101, 'Medak Town', 123.45, 0.00, 0.00, 0.00, 123.45, 'RAZORPAY', 'paid', 'delivered', 'home_delivery')"
-            )
-            conn.execute(
-                "INSERT INTO payments(id, order_id, provider, provider_order_id, provider_payment_id, amount, currency, status, signature_verified) "
-                "VALUES(501, 401, 'razorpay', 'order_syn_1', 'pay_syn_1', 123.45, 'INR', 'paid', 1)"
-            )
-            conn.execute(
-                "INSERT INTO invoices(id, order_id, invoice_number, subtotal_snapshot, grand_total_snapshot) "
-                "VALUES(601, 401, 'INV-SYN-0001', 123.45, 123.45)"
-            )
-            conn.execute(
-                "INSERT INTO in_store_sales(id, sale_reference, payment_method, total_amount, created_by, customer_id, subtotal) "
-                "VALUES(701, 'POS-SYN-001', 'CASH', 67.89, 102, 101, 67.89)"
-            )
-            conn.execute(
-                "INSERT INTO loyalty_ledger(id, user_id, entry_type, points_change, rupee_value, order_id, reference_key, reason, created_by) "
-                "VALUES(801, 101, 'earn', 15, 7.50, 401, 'earn:order:401', 'Synthetic reward', 102)"
-            )
-            conn.commit()
+        _create_synthetic_rehearsal_db(TEMP_DB)
 
     @classmethod
     def tearDownClass(cls):
-        database.close_db_pool()
-        for sfx in ("", "-wal", "-shm"):
-            p = Path(str(TEMP_DB) + sfx)
-            if p.exists():
-                try:
-                    p.unlink()
-                except OSError:
-                    pass
+        _cleanup_temp_sqlite(TEMP_DB)
 
     def test_01_refuses_protected_production_and_staging_databases(self):
         for bad in (
@@ -116,7 +123,7 @@ class Step87MigrationRehearsalOfflineTests(unittest.TestCase):
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
         }
-        self.assertEqual(len(mig.TABLE_MIGRATION_ORDER), 46)
+        self.assertEqual(len(mig.TABLE_MIGRATION_ORDER), 47)
         self.assertEqual(set(mig.TABLE_MIGRATION_ORDER), sqlite_tables)
 
         pos = {tbl: idx for idx, tbl in enumerate(mig.TABLE_MIGRATION_ORDER)}
@@ -135,8 +142,8 @@ class Step87MigrationRehearsalOfflineTests(unittest.TestCase):
     def test_04_dry_run_plan_and_decimal_metrics_on_synthetic_db(self):
         plan = mig.build_migration_rehearsal_plan(TEMP_DB)
         self.assertEqual(plan["status"], "plan_ready")
-        self.assertEqual(plan["table_count"], 46)
-        self.assertEqual(plan["identity_sync_count"], 42)
+        self.assertEqual(plan["table_count"], 47)
+        self.assertEqual(plan["identity_sync_count"], 43)
         self.assertIn("pg_get_serial_sequence('orders', 'id')", "\n".join(plan["sequence_sync_sql"]))
 
         m = plan["baseline_metrics"]
@@ -192,10 +199,29 @@ class Step87MigrationRehearsalOfflineTests(unittest.TestCase):
     "Live PostgreSQL synthetic migration rehearsal skipped until Gates A-E are approved.",
 )
 class Step87LiveMigrationRehearsalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp_dir = tempfile.TemporaryDirectory(prefix="shopease_step8_7_live_")
+        cls._live_db_path = Path(cls._tmp_dir.name) / "synthetic_rehearsal.db"
+        try:
+            _create_synthetic_rehearsal_db(cls._live_db_path)
+        except Exception:
+            _cleanup_temp_sqlite(cls._live_db_path)
+            cls._tmp_dir.cleanup()
+            raise
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            _cleanup_temp_sqlite(cls._live_db_path)
+        finally:
+            cls._tmp_dir.cleanup()
+
     def test_01_live_synthetic_migration_rehearsal_and_reconciliation(self):
+        self.assertTrue(self._live_db_path.exists())
         target = pg_cfg.get_disposable_pg_target_from_env()
         res = mig.run_disposable_migration_rehearsal(
-            source_sqlite_path=TEMP_DB,
+            source_sqlite_path=self._live_db_path,
             target_pg_url=target.raw_url,
             approved_db_name=target.database_name,
             confirm_disposable=True,
