@@ -57,3 +57,4 @@ backend_error_log.txt
 .DS_Store
 Thumbs.db
 
+.neon

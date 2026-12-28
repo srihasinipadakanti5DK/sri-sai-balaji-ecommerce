@@ -110,7 +110,45 @@ def seed_demo(generate_local_passwords: bool = False, confirm_demo: bool = False
     import main  # noqa: E402
     import notifications  # noqa: E402
 
-    database.init_db()
+    if engine == "postgresql":
+        from urllib.parse import urlparse
+
+        pg_dir = BACKEND_DIR / "postgresql"
+        if str(pg_dir) not in sys.path:
+            sys.path.insert(0, str(pg_dir))
+        import init_postgres_schema  # noqa: E402
+
+        schema_sql = init_postgres_schema.DEFAULT_SCHEMA_PATH.read_text(encoding="utf-8")
+        schema_stmts, schema_errs = init_postgres_schema.validate_sql_script(
+            schema_sql, label=init_postgres_schema.DEFAULT_SCHEMA_PATH.name
+        )
+        if schema_errs:
+            raise RuntimeError(f"Invalid PostgreSQL schema script: {'; '.join(schema_errs)}")
+
+        seed_sql = init_postgres_schema.DEFAULT_SEED_PATH.read_text(encoding="utf-8")
+        seed_stmts, seed_errs = init_postgres_schema.validate_sql_script(
+            seed_sql, label=init_postgres_schema.DEFAULT_SEED_PATH.name
+        )
+        if seed_errs:
+            raise RuntimeError(f"Invalid PostgreSQL seed script: {'; '.join(seed_errs)}")
+
+        expected_db = (urlparse(db_url).path or "").lstrip("/").strip()
+        with db_adapter.open_connection(
+            env_engine="postgresql",
+            database_url=db_url,
+            shopease_env=os.getenv("SHOPEASE_ENV", "staging"),
+        ) as pg_conn:
+            actual_db = (pg_conn.execute("SELECT current_database() AS db").fetchone()["db"] or "").strip()
+            if not actual_db or actual_db.lower() != expected_db.lower():
+                raise RuntimeError(f"Connected PG database '{actual_db}' does not match '{expected_db}'.")
+            for stmt in schema_stmts:
+                pg_conn.execute(stmt)
+            for stmt in seed_stmts:
+                pg_conn.execute(stmt)
+            init_postgres_schema.check_schema_version(pg_conn, init_postgres_schema.REQUIRED_SCHEMA_VERSION)
+            pg_conn.commit()
+    else:
+        database.init_db()
 
     with database.get_connection() as conn:
         existing = conn.execute("SELECT id FROM users WHERE email=?", ("demo_admin@shopease-demo.local",)).fetchone()
@@ -164,11 +202,19 @@ def seed_demo(generate_local_passwords: bool = False, confirm_demo: bool = False
 
         # 3. Categories & Products + Variants + Stock Movements
         for cname, cname_te, cdesc, cdesc_te in CATEGORIES:
-            conn.execute(
-                "INSERT INTO categories(name, name_te, description, description_te) VALUES(?,?,?,?) "
-                "ON CONFLICT(name) DO UPDATE SET name_te=excluded.name_te, description_te=excluded.description_te",
-                (cname, cname_te, cdesc, cdesc_te),
-            )
+            existing_cat = conn.execute(
+                "SELECT id FROM categories WHERE LOWER(name)=LOWER(?)", (cname,)
+            ).fetchone()
+            if existing_cat:
+                conn.execute(
+                    "UPDATE categories SET name_te=?, description_te=? WHERE id=?",
+                    (cname_te, cdesc_te, existing_cat["id"]),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO categories(name, name_te, description, description_te) VALUES(?,?,?,?)",
+                    (cname, cname_te, cdesc, cdesc_te),
+                )
 
         seeded_variants = []
         for pname, pname_te, pdesc, pdesc_te, pcat, pbrand, punit, psku, pmrp, pprice, pstock in PRODUCTS:
